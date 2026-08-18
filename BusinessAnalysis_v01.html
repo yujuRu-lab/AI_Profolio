@@ -1,0 +1,1347 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="h-full bg-slate-50">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>業績預算與訂單達成率分析儀表板</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0f7ff',
+                            100: '#e0effe',
+                            500: '#0284c7',
+                            600: '#0369a1',
+                            700: '#075985',
+                            900: '#0c4a6e',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- SheetJS for Excel Parsing -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Apache ECharts -->
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Custom scrollbar & chart container smooth resize */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .chart-box {
+            min-height: 320px;
+            width: 100%;
+        }
+    </style>
+</head>
+<body class="h-full text-slate-800 font-sans antialiased flex flex-col">
+
+    <header class="bg-slate-900 text-white shadow-md border-b border-slate-800 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="p-2 bg-brand-500 rounded-lg text-white flex items-center justify-center">
+                    <i data-lucide="bar-chart-3" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold tracking-tight">業績預算與訂單達成率分析儀表板</h1>
+                    <p class="text-xs text-slate-400">本機安全解析 · 零伺服器傳輸 · 數據即時視覺化</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-3">
+                <button id="btn-load-sample" onclick="loadSampleData()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-2 rounded-lg font-medium transition flex items-center gap-1.5">
+                    <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
+                    載入測試示範資料
+                </button>
+                <button id="btn-reset-all" onclick="resetAllData()" class="text-xs bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 px-3 py-2 rounded-lg font-medium transition flex items-center gap-1.5">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    清空資料
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <section class="grid grid-cols-1 md:grid-cols-12 gap-4">
+            
+            <!-- 1. Annual Budget Card -->
+            <div class="md:col-span-4 bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex flex-col justify-between relative overflow-hidden">
+                <div class="flex items-start justify-between mb-3">
+                    <div class="flex items-center space-x-2">
+                        <div class="p-2 bg-emerald-50 text-emerald-600 rounded-lg">
+                            <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-semibold text-slate-800">1. 年度業績預算表</h3>
+                            <span class="text-[11px] text-slate-400">寫入瀏覽器快取 (年度持久保存)</span>
+                        </div>
+                    </div>
+                    <span id="budget-status-badge" class="px-2 py-0.5 text-xs font-medium rounded-full bg-slate-100 text-slate-500">未載入</span>
+                </div>
+
+                <div id="budget-dropzone" class="border-2 border-dashed border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/30 rounded-lg p-3 text-center cursor-pointer transition group relative">
+                    <input type="file" id="input-budget-file" accept=".xlsx, .xls" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onchange="handleBudgetUpload(event)">
+                    <div class="flex flex-col items-center justify-center text-slate-500">
+                        <i data-lucide="upload-cloud" class="w-6 h-6 mb-1 text-slate-400 group-hover:text-emerald-600 transition"></i>
+                        <p class="text-xs font-medium text-slate-700 group-hover:text-emerald-600">點擊或拖曳上傳預算表 (.xlsx)</p>
+                        <p class="text-[10px] text-slate-400 mt-0.5">預設讀取工作表：「年度預算」</p>
+                    </div>
+                </div>
+
+                <div id="budget-info" class="mt-2 hidden text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-100 space-y-1">
+                    <div class="flex justify-between">
+                        <span class="text-slate-400">目標年度：</span>
+                        <span id="budget-year-val" class="font-semibold text-slate-700">-</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-400">總預算金額：</span>
+                        <span id="budget-total-val" class="font-semibold text-emerald-600">-</span>
+                    </div>
+                    <div class="flex justify-between text-[10px] text-slate-400 pt-1 border-t border-slate-200">
+                        <span>最後更新：</span>
+                        <span id="budget-time-val">-</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. Monthly Orders Card -->
+            <div class="md:col-span-4 bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex flex-col justify-between relative overflow-hidden">
+                <div class="flex items-start justify-between mb-3">
+                    <div class="flex items-center space-x-2">
+                        <div class="p-2 bg-blue-50 text-blue-600 rounded-lg">
+                            <i data-lucide="shopping-bag" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-semibold text-slate-800">2. 月度訂單清單表</h3>
+                            <span class="text-[11px] text-slate-400">每月更新上傳 (覆蓋分析資料集)</span>
+                        </div>
+                    </div>
+                    <span id="orders-status-badge" class="px-2 py-0.5 text-xs font-medium rounded-full bg-slate-100 text-slate-500">未載入</span>
+                </div>
+
+                <div id="orders-dropzone" class="border-2 border-dashed border-slate-200 hover:border-blue-500 hover:bg-blue-50/30 rounded-lg p-3 text-center cursor-pointer transition group relative">
+                    <input type="file" id="input-orders-file" accept=".xlsx, .xls" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onchange="handleOrdersUpload(event)">
+                    <div class="flex flex-col items-center justify-center text-slate-500">
+                        <i data-lucide="upload-cloud" class="w-6 h-6 mb-1 text-slate-400 group-hover:text-blue-600 transition"></i>
+                        <p class="text-xs font-medium text-slate-700 group-hover:text-blue-600">點擊或拖曳上傳訂單檔 (.xlsx)</p>
+                        <p class="text-[10px] text-slate-400 mt-0.5">預設讀取工作表：「訂單清單」</p>
+                    </div>
+                </div>
+
+                <div id="orders-info" class="mt-2 hidden text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-100 space-y-1">
+                    <div class="flex justify-between">
+                        <span class="text-slate-400">資料月份涵蓋：</span>
+                        <span id="orders-month-val" class="font-semibold text-slate-700">-</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-400">有效訂單筆數：</span>
+                        <span id="orders-count-val" class="font-semibold text-blue-600">-</span>
+                    </div>
+                    <div class="flex justify-between text-[10px] text-slate-400 pt-1 border-t border-slate-200">
+                        <span>最後更新：</span>
+                        <span id="orders-time-val">-</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. Dynamic Global Filter Card -->
+            <div class="md:col-span-4 bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2">
+                    <div class="flex items-center space-x-2">
+                        <div class="p-2 bg-indigo-50 text-indigo-600 rounded-lg">
+                            <i data-lucide="filter" class="w-5 h-5"></i>
+                        </div>
+                        <h3 class="text-sm font-semibold text-slate-800">全域條件篩選</h3>
+                    </div>
+                    <button onclick="resetFilters()" class="text-[11px] text-indigo-600 hover:underline">重設篩選</button>
+                </div>
+
+                <div class="space-y-2.5">
+                    <!-- Category Filter -->
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-500 mb-1">組織型態 / 分類</label>
+                        <select id="filter-category" onchange="applyFilters()" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                            <option value="ALL">全部類別 (子公司 + 經銷商)</option>
+                            <option value="子公司">子公司</option>
+                            <option value="經銷商">經銷商</option>
+                        </select>
+                    </div>
+
+                    <!-- Region / Continent Filter -->
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-500 mb-1">大洲區域 (Continent)</label>
+                        <select id="filter-continent" onchange="applyFilters()" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                            <option value="ALL">全部區域</option>
+                        </select>
+                    </div>
+
+                    <!-- Month Range Selector -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-[11px] font-medium text-slate-500">截止分析月份：<span id="month-range-label" class="font-bold text-slate-700">12 月</span></label>
+                            <span class="text-[10px] text-slate-400">(計算 YTD 目標)</span>
+                        </div>
+                        <input type="range" id="filter-month-slider" min="1" max="12" value="12" oninput="updateMonthSlider(this.value)" onchange="applyFilters()" class="w-full accent-indigo-600 cursor-pointer">
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            
+            <!-- KPI 1: Total Annual Budget -->
+            <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 flex flex-col justify-between">
+                <div class="flex justify-between items-start">
+                    <span class="text-xs font-semibold text-slate-500">年度總預算 (Total Budget)</span>
+                    <div class="p-2 bg-slate-100 rounded-lg text-slate-600">
+                        <i data-lucide="target" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="mt-2">
+                    <div id="kpi-budget-amount" class="text-2xl font-bold text-slate-800">$0</div>
+                    <p id="kpi-budget-sub" class="text-[11px] text-slate-400 mt-1">選定範圍年度預算目標</p>
+                </div>
+            </div>
+
+            <!-- KPI 2: Actual Sales Revenue -->
+            <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 flex flex-col justify-between">
+                <div class="flex justify-between items-start">
+                    <span class="text-xs font-semibold text-slate-500">累積實際營收 (Actual Revenue)</span>
+                    <div class="p-2 bg-blue-50 rounded-lg text-blue-600">
+                        <i data-lucide="dollar-sign" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="mt-2">
+                    <div id="kpi-actual-amount" class="text-2xl font-bold text-blue-600">$0</div>
+                    <p id="kpi-actual-sub" class="text-[11px] text-slate-400 mt-1">累積有效訂單完成金額</p>
+                </div>
+            </div>
+
+            <!-- KPI 3: Achievement Rate with Progress Indicator -->
+            <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 flex flex-col justify-between">
+                <div class="flex justify-between items-start">
+                    <span class="text-xs font-semibold text-slate-500">年度達成率 (Achievement Rate)</span>
+                    <div id="kpi-rate-badge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">
+                        --
+                    </div>
+                </div>
+                <div class="mt-2">
+                    <div class="flex items-baseline space-x-1">
+                        <span id="kpi-rate-val" class="text-2xl font-bold text-slate-800">0.0%</span>
+                        <span id="kpi-expected-val" class="text-xs text-slate-400">/ 期望進度: 0%</span>
+                    </div>
+                    <!-- Progress Bar -->
+                    <div class="w-full bg-slate-100 rounded-full h-2 mt-2 overflow-hidden">
+                        <div id="kpi-progress-bar" class="bg-slate-300 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KPI 4: Variance / Gap -->
+            <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 flex flex-col justify-between">
+                <div class="flex justify-between items-start">
+                    <span class="text-xs font-semibold text-slate-500">預算差額 (Variance / Gap)</span>
+                    <div id="kpi-gap-icon-bg" class="p-2 bg-slate-100 rounded-lg text-slate-600">
+                        <i data-lucide="trending-up" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="mt-2">
+                    <div id="kpi-gap-amount" class="text-2xl font-bold text-slate-800">$0</div>
+                    <p id="kpi-gap-sub" class="text-[11px] text-slate-400 mt-1">距離年度總預算之差額</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            
+            <!-- Chart A: Monthly Revenue Trend & YTD Progress -->
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                <div class="flex justify-between items-center mb-4">
+                    <div>
+                        <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                            <i data-lucide="line-chart" class="w-4 h-4 text-brand-500"></i>
+                            圖表 A：月度營收趨勢與累計進度比較
+                        </h3>
+                        <p class="text-[11px] text-slate-400">每月 Actual 營收 (長條圖) vs 累計達成率與月均目標線 (折線)</p>
+                    </div>
+                </div>
+                <div id="chart-monthly" class="chart-box"></div>
+            </div>
+
+            <!-- Chart B: Category Breakdown & Achievement -->
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                <div class="flex justify-between items-center mb-4">
+                    <div>
+                        <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                            <i data-lucide="pie-chart" class="w-4 h-4 text-emerald-500"></i>
+                            圖表 B：組織類別業績貢獻與佔比
+                        </h3>
+                        <p class="text-[11px] text-slate-400">「子公司」與「經銷商」之營收結構比重與達成現況</p>
+                    </div>
+                </div>
+                <div id="chart-category" class="chart-box"></div>
+            </div>
+
+            <!-- Chart C: Continent Region Performance -->
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                <div class="flex justify-between items-center mb-4">
+                    <div>
+                        <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                            <i data-lucide="globe" class="w-4 h-4 text-indigo-500"></i>
+                            圖表 C：各大洲區域達成表現 (Continent)
+                        </h3>
+                        <p class="text-[11px] text-slate-400">各地區「預算目標」與「實際營收」對比分析</p>
+                    </div>
+                </div>
+                <div id="chart-continent" class="chart-box"></div>
+            </div>
+
+            <!-- Chart D: Top 10 Customers / Channels -->
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                <div class="flex justify-between items-center mb-4">
+                    <div>
+                        <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                            <i data-lucide="award" class="w-4 h-4 text-amber-500"></i>
+                            圖表 D：Top 10 客戶/通路業績排行榜
+                        </h3>
+                        <p class="text-[11px] text-slate-400">營收貢獻前 10 大客戶金額與預算達成度</p>
+                    </div>
+                </div>
+                <div id="chart-top-customers" class="chart-box"></div>
+            </div>
+
+        </section>
+
+        <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4 pb-3 border-b border-slate-100">
+                <div>
+                    <h3 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                        <i data-lucide="table" class="w-5 h-5 text-slate-600"></i>
+                        客戶 / 國家 / 類別 交叉分析明細表
+                    </h3>
+                    <p class="text-xs text-slate-400 mt-0.5">點擊標題欄位可進行高效率排序，提供文字快速過濾與匯出 Excel</p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+                    <!-- Search Input -->
+                    <div class="relative flex-1 sm:w-64">
+                        <i data-lucide="search" class="w-4 h-4 absolute left-3 top-2.5 text-slate-400"></i>
+                        <input type="text" id="table-search" placeholder="搜尋國家、客戶名稱..." oninput="renderTable()" class="w-full text-xs pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    </div>
+                    <!-- Export Button -->
+                    <button onclick="exportTableToExcel()" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-3.5 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        匯出 Excel 報表
+                    </button>
+                </div>
+            </div>
+
+            <!-- Table Container -->
+            <div class="overflow-x-auto rounded-lg border border-slate-200 max-h-[500px]">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead class="bg-slate-100 text-slate-700 sticky top-0 z-10 font-semibold shadow-xs">
+                        <tr>
+                            <th class="p-3 cursor-pointer hover:bg-slate-200 transition" onclick="sortTable('category')">
+                                類別 <i data-lucide="arrow-up-down" class="w-3 h-3 inline"></i>
+                            </th>
+                            <th class="p-3 cursor-pointer hover:bg-slate-200 transition" onclick="sortTable('continent')">
+                                大洲 <i data-lucide="arrow-up-down" class="w-3 h-3 inline"></i>
+                            </th>
+                            <th class="p-3 cursor-pointer hover:bg-slate-200 transition" onclick="sortTable('country')">
+                                國家 <i data-lucide="arrow-up-down" class="w-3 h-3 inline"></i>
+                            </th>
+                            <th class="p-3 cursor-pointer hover:bg-slate-200 transition" onclick="sortTable('customer')">
+                                客戶 / 通路名稱 <i data-lucide="arrow-up-down" class="w-3 h-3 inline"></i>
+                            </th>
+                            <th class="p-3 text-right cursor-pointer hover:bg-slate-200 transition" onclick="sortTable('budget')">
+                                年度預算 ($) <i data-lucide="arrow-up-down" class="w-3 h-3 inline"></i>
+                            </th>
+                            <th class="p-3 text-right cursor-pointer hover:bg-slate-200 transition" onclick="sortTable('actual')">
+                                實際營收 ($) <i data-lucide="arrow-up-down" class="w-3 h-3 inline"></i>
+                            </th>
+                            <th class="p-3 text-right cursor-pointer hover:bg-slate-200 transition" onclick="sortTable('rate')">
+                                達成率 (%) <i data-lucide="arrow-up-down" class="w-3 h-3 inline"></i>
+                            </th>
+                            <th class="p-3 text-right cursor-pointer hover:bg-slate-200 transition" onclick="sortTable('variance')">
+                                預算差額 ($) <i data-lucide="arrow-up-down" class="w-3 h-3 inline"></i>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody id="detail-table-body" class="divide-y divide-slate-100 text-slate-700">
+                        <!-- Table Rows Rendered via JS -->
+                        <tr>
+                            <td colspan="8" class="text-center py-8 text-slate-400">
+                                尚未載入資料，請上傳 Excel 或點擊頂部「載入測試示範資料」
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Table Summary Footer -->
+            <div id="table-summary-bar" class="mt-3 text-xs text-slate-500 flex justify-between items-center px-1">
+                <span>共顯示 <strong id="table-row-count" class="text-slate-800">0</strong> 筆資料</span>
+                <span id="table-match-status" class="text-slate-400">對齊規則：客戶名稱精確比對 ➔ 國家與類別階層對齊</span>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        const STORAGE_BUDGET_KEY = 'sales_dashboard_budget_data_v2';
+        const STORAGE_BUDGET_META = 'sales_dashboard_budget_meta_v2';
+
+        let globalBudgetData = []; // List of budget objects
+        let globalOrdersData = []; // List of order objects
+        let budgetMetaInfo = null;
+        let ordersMetaInfo = null;
+
+        // Active filters state
+        let activeFilters = {
+            category: 'ALL',
+            continent: 'ALL',
+            monthLimit: 12
+        };
+
+        // Table sorting state
+        let currentSortField = 'actual';
+        let currentSortAsc = false;
+
+        // ECharts Instances
+        let chartMonthlyInstance = null;
+        let chartCategoryInstance = null;
+        let chartContinentInstance = null;
+        let chartTopCustomersInstance = null;
+
+        window.onload = function () {
+            // Initialize Lucide Icons
+            lucide.createIcons();
+
+            // Initialize Charts
+            initChartInstances();
+
+            // Handle Resize
+            window.addEventListener('resize', () => {
+                if (chartMonthlyInstance) chartMonthlyInstance.resize();
+                if (chartCategoryInstance) chartCategoryInstance.resize();
+                if (chartContinentInstance) chartContinentInstance.resize();
+                if (chartTopCustomersInstance) chartTopCustomersInstance.resize();
+            });
+
+            // Try loading cached Budget from LocalStorage
+            loadBudgetFromCache();
+        };
+
+        function initChartInstances() {
+            chartMonthlyInstance = echarts.init(document.getElementById('chart-monthly'));
+            chartCategoryInstance = echarts.init(document.getElementById('chart-category'));
+            chartContinentInstance = echarts.init(document.getElementById('chart-continent'));
+            chartTopCustomersInstance = echarts.init(document.getElementById('chart-top-customers'));
+        }
+
+        function cleanString(val) {
+            if (val === null || val === undefined) return '';
+            return String(val).replace(/[\r\n\t]/g, '').trim();
+        }
+
+        function parseAmountValue(val) {
+            if (val === null || val === undefined || val === '') return 0;
+            if (typeof val === 'number') return isNaN(val) ? 0 : val;
+            let cleaned = String(val).replace(/[$,\s]/g, '');
+            // Handle negative numbers format e.g. (100)
+            if (cleaned.startsWith('(') && cleaned.endsWith(')')) {
+                cleaned = '-' + cleaned.substring(1, cleaned.length - 1);
+            }
+            let num = parseFloat(cleaned);
+            return isNaN(num) ? 0 : num;
+        }
+
+        function formatCurrency(amount) {
+            return '$' + Math.round(amount).toLocaleString('en-US');
+        }
+
+        function formatPercent(val) {
+            return (val).toFixed(1) + '%';
+        }
+
+        function handleBudgetUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function (evt) {
+                try {
+                    const data = new Uint8Array(evt.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    
+                    // Priority worksheet name '年度預算' or first sheet
+                    let sheetName = workbook.SheetNames.find(s => s.trim() === '年度預算') || workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[sheetName];
+                    const rawJson = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+
+                    if (rawJson.length < 2) {
+                        alert('預算表檔案內容不正確或資料行數過少！');
+                        return;
+                    }
+
+                    parseBudgetRawData(rawJson, file.name);
+                } catch (err) {
+                    console.error(err);
+                    alert('讀取預算 Excel 檔案時發生錯誤：' + err.message);
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function parseBudgetRawData(rows, fileName) {
+            // Find Header Row (Skip blank lines)
+            let headerRowIdx = 0;
+            for (let i = 0; i < Math.min(rows.length, 5); i++) {
+                const cleanedRow = rows[i].map(c => cleanString(c));
+                if (cleanedRow.some(cell => /continent|國家|country|customer|通路|預算|budget/i.test(cell))) {
+                    headerRowIdx = i;
+                    break;
+                }
+            }
+
+            const rawHeaders = rows[headerRowIdx].map(c => cleanString(c));
+            
+            // Map column indexes dynamically
+            let continentIdx = rawHeaders.findIndex(h => /continent|大洲|區域/i.test(h));
+            let countryIdx = rawHeaders.findIndex(h => /country|國家/i.test(h));
+            let customerIdx = rawHeaders.findIndex(h => /channel|customer|通路|客戶/i.test(h));
+            let categoryIdx = rawHeaders.findIndex(h => /類別|分類|category|type/i.test(h));
+            
+            // Budget & Year Index
+            let budgetIdx = rawHeaders.findIndex(h => /budget|預算/i.test(h));
+            let detectedYear = '2025';
+            if (budgetIdx !== -1) {
+                let match = rawHeaders[budgetIdx].match(/(\d{4})/);
+                if (match) detectedYear = match[1];
+            } else {
+                budgetIdx = rawHeaders.length - 1; // Fallback to last column
+            }
+
+            let parsedBudgets = [];
+            let totalSum = 0;
+
+            for (let r = headerRowIdx + 1; r < rows.length; r++) {
+                const row = rows[r];
+                if (!row || row.length === 0) continue;
+
+                let country = countryIdx !== -1 ? cleanString(row[countryIdx]) : '';
+                let customer = customerIdx !== -1 ? cleanString(row[customerIdx]) : '';
+                let continent = continentIdx !== -1 ? cleanString(row[continentIdx]) : 'Other';
+                let category = categoryIdx !== -1 ? cleanString(row[categoryIdx]) : '子公司';
+                let budgetVal = parseAmountValue(row[budgetIdx]);
+
+                // Filter out Summary rows or empty customer/country
+                if (!country && !customer) continue;
+                if (/total|小計|合計|summary/i.test(country) || /total|小計|合計|summary/i.test(customer)) continue;
+
+                // Standardize category name
+                if (category.includes('經銷') || category.toLowerCase().includes('dealer')) category = '經銷商';
+                else category = '子公司';
+
+                parsedBudgets.push({
+                    continent: continent || 'Asia',
+                    country: country,
+                    customer: customer,
+                    category: category,
+                    budget: budgetVal
+                });
+
+                totalSum += budgetVal;
+            }
+
+            globalBudgetData = parsedBudgets;
+            budgetMetaInfo = {
+                year: detectedYear,
+                total: totalSum,
+                count: parsedBudgets.length,
+                updatedAt: new Date().toLocaleString('zh-TW', { hour12: false })
+            };
+
+            // Save to LocalStorage
+            try {
+                localStorage.setItem(STORAGE_BUDGET_KEY, JSON.stringify(globalBudgetData));
+                localStorage.setItem(STORAGE_BUDGET_META, JSON.stringify(budgetMetaInfo));
+            } catch (e) {
+                console.warn('LocalStorage save limit reached:', e);
+            }
+
+            updateBudgetCardUI();
+            updateDashboard();
+        }
+
+        function loadBudgetFromCache() {
+            const cachedData = localStorage.getItem(STORAGE_BUDGET_KEY);
+            const cachedMeta = localStorage.getItem(STORAGE_BUDGET_META);
+
+            if (cachedData && cachedMeta) {
+                try {
+                    globalBudgetData = JSON.parse(cachedData);
+                    budgetMetaInfo = JSON.parse(cachedMeta);
+                    updateBudgetCardUI();
+                    updateDashboard();
+                } catch (e) {
+                    console.error('Failed parsing cached budget', e);
+                }
+            }
+        }
+
+        function updateBudgetCardUI() {
+            if (!budgetMetaInfo) return;
+            document.getElementById('budget-status-badge').className = 'px-2 py-0.5 text-xs font-medium rounded-full bg-emerald-100 text-emerald-700';
+            document.getElementById('budget-status-badge').innerText = '已載入 (快取)';
+            
+            document.getElementById('budget-year-val').innerText = budgetMetaInfo.year + ' 年';
+            document.getElementById('budget-total-val').innerText = formatCurrency(budgetMetaInfo.total);
+            document.getElementById('budget-time-val').innerText = budgetMetaInfo.updatedAt;
+            
+            document.getElementById('budget-info').classList.remove('hidden');
+        }
+
+        function handleOrdersUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function (evt) {
+                try {
+                    const data = new Uint8Array(evt.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    
+                    let sheetName = workbook.SheetNames.find(s => s.trim() === '訂單清單') || workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[sheetName];
+                    const rawJson = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+
+                    if (rawJson.length < 2) {
+                        alert('訂單檔案內容不正確！');
+                        return;
+                    }
+
+                    parseOrdersRawData(rawJson, file.name);
+                } catch (err) {
+                    console.error(err);
+                    alert('讀取訂單 Excel 檔案時發生錯誤：' + err.message);
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function parseOrdersRawData(rows, fileName) {
+            let headerRowIdx = 0;
+            for (let i = 0; i < Math.min(rows.length, 5); i++) {
+                const cleanedRow = rows[i].map(c => cleanString(c));
+                if (cleanedRow.some(cell => /分類|category|country|國家|customer|客戶|amount|金額|month|月份/i.test(cell))) {
+                    headerRowIdx = i;
+                    break;
+                }
+            }
+
+            const rawHeaders = rows[headerRowIdx].map(c => cleanString(c));
+
+            let categoryIdx = rawHeaders.findIndex(h => /分類|類別|category/i.test(h));
+            let countryIdx = rawHeaders.findIndex(h => /country|國家/i.test(h));
+            let customerIdx = rawHeaders.findIndex(h => /customer|客戶/i.test(h));
+            let orderNoIdx = rawHeaders.findIndex(h => /order|訂單|單號/i.test(h));
+            let amountIdx = rawHeaders.findIndex(h => /amount|金額|總額/i.test(h));
+            let statusIdx = rawHeaders.findIndex(h => /staus|status|狀態|出貨/i.test(h));
+            let monthIdx = rawHeaders.findIndex(h => /month|月份/i.test(h));
+            let etdIdx = rawHeaders.findIndex(h => /etd|交期|日期|date/i.test(h));
+
+            let parsedOrders = [];
+            let monthsSet = new Set();
+
+            for (let r = headerRowIdx + 1; r < rows.length; r++) {
+                const row = rows[r];
+                if (!row || row.length === 0) continue;
+
+                let customer = customerIdx !== -1 ? cleanString(row[customerIdx]) : '';
+                let country = countryIdx !== -1 ? cleanString(row[countryIdx]) : '';
+                let category = categoryIdx !== -1 ? cleanString(row[categoryIdx]) : '子公司';
+                let amount = parseAmountValue(row[amountIdx]);
+                let status = statusIdx !== -1 ? cleanString(row[statusIdx]) : 'shipped';
+
+                // Skip summary/total lines
+                if (/total|小計|合計/i.test(customer) || /total|小計|合計/i.test(country)) continue;
+                if (!customer && !country && amount === 0) continue;
+
+                // Month calculation
+                let month = 1;
+                if (monthIdx !== -1 && row[monthIdx]) {
+                    let mVal = parseInt(cleanString(row[monthIdx]).replace(/[^0-9]/g, ''));
+                    if (!isNaN(mVal) && mVal >= 1 && mVal <= 12) month = mVal;
+                } else if (etdIdx !== -1 && row[etdIdx]) {
+                    // Try parsing date string
+                    let dateStr = String(row[etdIdx]);
+                    let mMatch = dateStr.match(/\b(0?[1-9]|1[0-2])[\/\-]/);
+                    if (mMatch) month = parseInt(mMatch[1]);
+                }
+
+                monthsSet.add(month);
+
+                if (category.includes('經銷') || category.toLowerCase().includes('dealer')) category = '經銷商';
+                else category = '子公司';
+
+                parsedOrders.push({
+                    category: category,
+                    country: country,
+                    customer: customer,
+                    orderNo: orderNoIdx !== -1 ? cleanString(row[orderNoIdx]) : '',
+                    amount: amount,
+                    status: status,
+                    month: month
+                });
+            }
+
+            globalOrdersData = parsedOrders;
+
+            let minMonth = monthsSet.size > 0 ? Math.min(...monthsSet) : 1;
+            let maxMonth = monthsSet.size > 0 ? Math.max(...monthsSet) : 12;
+
+            ordersMetaInfo = {
+                monthRange: `${minMonth} 月 ~ ${maxMonth} 月`,
+                maxMonth: maxMonth,
+                count: parsedOrders.length,
+                updatedAt: new Date().toLocaleString('zh-TW', { hour12: false })
+            };
+
+            // Auto set slider limit to max month loaded
+            document.getElementById('filter-month-slider').value = maxMonth;
+            activeFilters.monthLimit = maxMonth;
+            document.getElementById('month-range-label').innerText = maxMonth + ' 月';
+
+            updateOrdersCardUI();
+            updateDashboard();
+        }
+
+        function updateOrdersCardUI() {
+            if (!ordersMetaInfo) return;
+            document.getElementById('orders-status-badge').className = 'px-2 py-0.5 text-xs font-medium rounded-full bg-blue-100 text-blue-700';
+            document.getElementById('orders-status-badge').innerText = '已載入 (當前)';
+
+            document.getElementById('orders-month-val').innerText = ordersMetaInfo.monthRange;
+            document.getElementById('orders-count-val').innerText = ordersMetaInfo.count.toLocaleString() + ' 筆';
+            document.getElementById('orders-time-val').innerText = ordersMetaInfo.updatedAt;
+
+            document.getElementById('orders-info').classList.remove('hidden');
+        }
+
+        function updateMonthSlider(val) {
+            document.getElementById('month-range-label').innerText = val + ' 月';
+            activeFilters.monthLimit = parseInt(val);
+        }
+
+        function applyFilters() {
+            activeFilters.category = document.getElementById('filter-category').value;
+            activeFilters.continent = document.getElementById('filter-continent').value;
+            activeFilters.monthLimit = parseInt(document.getElementById('filter-month-slider').value);
+            updateDashboard();
+        }
+
+        function resetFilters() {
+            document.getElementById('filter-category').value = 'ALL';
+            document.getElementById('filter-continent').value = 'ALL';
+            let maxM = ordersMetaInfo ? ordersMetaInfo.maxMonth : 12;
+            document.getElementById('filter-month-slider').value = maxM;
+            document.getElementById('month-range-label').innerText = maxM + ' 月';
+
+            activeFilters = {
+                category: 'ALL',
+                continent: 'ALL',
+                monthLimit: maxM
+            };
+            updateDashboard();
+        }
+
+        function updateDashboard() {
+            // Update Continent Options dynamically based on Budget Data
+            populateContinentSelect();
+
+            // Filter Budget Data
+            const filteredBudgets = globalBudgetData.filter(item => {
+                if (activeFilters.category !== 'ALL' && item.category !== activeFilters.category) return false;
+                if (activeFilters.continent !== 'ALL' && item.continent !== activeFilters.continent) return false;
+                return true;
+            });
+
+            // Filter Orders Data
+            const filteredOrders = globalOrdersData.filter(item => {
+                if (item.month > activeFilters.monthLimit) return false;
+                if (activeFilters.category !== 'ALL' && item.category !== activeFilters.category) return false;
+                if (activeFilters.continent && activeFilters.continent !== 'ALL') {
+                    // Match order continent from budget map
+                    let matchingBudget = globalBudgetData.find(b => b.customer.toLowerCase() === item.customer.toLowerCase() || (b.country.toLowerCase() === item.country.toLowerCase() && b.category === item.category));
+                    if (matchingBudget && matchingBudget.continent !== activeFilters.continent) return false;
+                }
+                return true;
+            });
+
+            // Calculate Core Metrics
+            let totalBudget = filteredBudgets.reduce((sum, b) => sum + b.budget, 0);
+            let totalActual = filteredOrders.reduce((sum, o) => sum + o.amount, 0);
+
+            let achievementRate = totalBudget > 0 ? (totalActual / totalBudget) * 100 : 0;
+            let varianceGap = totalActual - totalBudget;
+            
+            // Expected YTD progress % based on current month slider
+            let expectedRate = (activeFilters.monthLimit / 12) * 100;
+
+            // Render KPIs
+            renderKPIs(totalBudget, totalActual, achievementRate, varianceGap, expectedRate);
+
+            // Render Charts
+            renderChartMonthly(filteredBudgets, filteredOrders, totalBudget);
+            renderChartCategory(filteredBudgets, filteredOrders);
+            renderChartContinent();
+            renderChartTopCustomers(filteredBudgets, filteredOrders);
+
+            // Render Detail Table
+            renderTable(filteredBudgets, filteredOrders);
+        }
+
+        function populateContinentSelect() {
+            const select = document.getElementById('filter-continent');
+            const currentVal = select.value;
+            const continents = Array.from(new Set(globalBudgetData.map(b => b.continent))).filter(Boolean).sort();
+
+            select.innerHTML = '<option value="ALL">全部區域</option>';
+            continents.forEach(c => {
+                let opt = document.createElement('option');
+                opt.value = c;
+                opt.textContent = c;
+                select.appendChild(opt);
+            });
+
+            select.value = continents.includes(currentVal) ? currentVal : 'ALL';
+        }
+
+        function renderKPIs(budget, actual, rate, gap, expectedRate) {
+            document.getElementById('kpi-budget-amount').innerText = formatCurrency(budget);
+            document.getElementById('kpi-actual-amount').innerText = formatCurrency(actual);
+            document.getElementById('kpi-rate-val').innerText = formatPercent(rate);
+            document.getElementById('kpi-expected-val').innerText = `/ 期望進度: ${Math.round(expectedRate)}%`;
+
+            // Gap Display
+            const gapEl = document.getElementById('kpi-gap-amount');
+            if (gap >= 0) {
+                gapEl.innerText = '+' + formatCurrency(gap);
+                gapEl.className = 'text-2xl font-bold text-emerald-600';
+            } else {
+                gapEl.innerText = '-' + formatCurrency(Math.abs(gap));
+                gapEl.className = 'text-2xl font-bold text-rose-600';
+            }
+
+            // Progress Bar & Badge Color Rules (<70% Red, 70-90% Yellow, >90% Green)
+            const progressBar = document.getElementById('kpi-progress-bar');
+            const badge = document.getElementById('kpi-rate-badge');
+
+            let boundedRate = Math.min(rate, 100);
+            progressBar.style.width = boundedRate + '%';
+
+            if (rate < 70) {
+                progressBar.className = 'bg-rose-500 h-2 rounded-full transition-all duration-500';
+                badge.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700';
+                badge.innerText = '未達標';
+            } else if (rate < 90) {
+                progressBar.className = 'bg-amber-500 h-2 rounded-full transition-all duration-500';
+                badge.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-700';
+                badge.innerText = '接近目標';
+            } else {
+                progressBar.className = 'bg-emerald-500 h-2 rounded-full transition-all duration-500';
+                badge.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700';
+                badge.innerText = '良好 / 達標';
+            }
+        }
+
+        function renderChartMonthly(budgets, orders, totalAnnualBudget) {
+            let monthlyActuals = Array(12).fill(0);
+            orders.forEach(o => {
+                if (o.month >= 1 && o.month <= 12) {
+                    monthlyActuals[o.month - 1] += o.amount;
+                }
+            });
+
+            let cumActuals = [];
+            let cumSum = 0;
+            for (let i = 0; i < 12; i++) {
+                if (i < activeFilters.monthLimit) {
+                    cumSum += monthlyActuals[i];
+                    cumActuals.push(cumSum);
+                } else {
+                    cumActuals.push(null);
+                }
+            }
+
+            // Monthly Target Line = Annual Budget / 12 * month
+            let monthlyTargetRate = totalAnnualBudget / 12;
+            let targetCumLines = Array.from({length: 12}, (_, i) => monthlyTargetRate * (i + 1));
+
+            const option = {
+                tooltip: {
+                    trigger: 'axis',
+                    axisPointer: { type: 'cross' },
+                    formatter: function(params) {
+                        let res = `<strong>${params[0].name}</strong><br/>`;
+                        params.forEach(p => {
+                            if (p.value !== undefined && p.value !== null) {
+                                res += `${p.marker} ${p.seriesName}: <strong>${formatCurrency(p.value)}</strong><br/>`;
+                            }
+                        });
+                        return res;
+                    }
+                },
+                legend: { data: ['當月實際營收', '累積實際營收', '預算月均累積目標'], bottom: 0 },
+                grid: { top: '15%', left: '3%', right: '4%', bottom: '15%', containLabel: true },
+                xAxis: {
+                    type: 'category',
+                    data: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月']
+                },
+                yAxis: [
+                    { type: 'value', name: '當月金額 ($)', axisLabel: { formatter: v => '$' + (v/1000) + 'k' } },
+                    { type: 'value', name: '累積金額 ($)', axisLabel: { formatter: v => '$' + (v/1000) + 'k' } }
+                ],
+                series: [
+                    {
+                        name: '當月實際營收',
+                        type: 'bar',
+                        itemStyle: { color: '#3b82f6', borderRadius: [4, 4, 0, 0] },
+                        data: monthlyActuals
+                    },
+                    {
+                        name: '累積實際營收',
+                        type: 'line',
+                        yAxisIndex: 1,
+                        smooth: true,
+                        itemStyle: { color: '#10b981' },
+                        lineStyle: { width: 3 },
+                        data: cumActuals
+                    },
+                    {
+                        name: '預算月均累積目標',
+                        type: 'line',
+                        yAxisIndex: 1,
+                        lineStyle: { type: 'dashed', color: '#94a3b8' },
+                        itemStyle: { color: '#94a3b8' },
+                        data: targetCumLines
+                    }
+                ]
+            };
+            chartMonthlyInstance.setOption(option, true);
+        }
+
+        function renderChartCategory(budgets, orders) {
+            let subBudget = budgets.filter(b => b.category === '子公司').reduce((s, b) => s + b.budget, 0);
+            let dealerBudget = budgets.filter(b => b.category === '經銷商').reduce((s, b) => s + b.budget, 0);
+
+            let subActual = orders.filter(o => o.category === '子公司').reduce((s, o) => s + o.amount, 0);
+            let dealerActual = orders.filter(o => o.category === '經銷商').reduce((s, o) => s + o.amount, 0);
+
+            const option = {
+                tooltip: {
+                    trigger: 'item',
+                    formatter: function(p) {
+                        return `${p.seriesName} <br/>${p.name}: <strong>${formatCurrency(p.value)}</strong> (${p.percent}%)`;
+                    }
+                },
+                legend: { top: '5%', left: 'center' },
+                series: [
+                    {
+                        name: '營收貢獻',
+                        type: 'pie',
+                        radius: ['40%', '70%'],
+                        avoidLabelOverlap: false,
+                        itemStyle: { borderRadius: 8, borderColor: '#fff', borderWidth: 2 },
+                        label: {
+                            show: true,
+                            formatter: '{b}\n{d}%'
+                        },
+                        data: [
+                            { value: subActual, name: '子公司', itemStyle: { color: '#0284c7' } },
+                            { value: dealerActual, name: '經銷商', itemStyle: { color: '#f59e0b' } }
+                        ]
+                    }
+                ]
+            };
+            chartCategoryInstance.setOption(option, true);
+        }
+
+        function renderChartContinent() {
+            // Aggregate Continents from all global budget items
+            let continentMap = {};
+
+            globalBudgetData.forEach(b => {
+                let c = b.continent || 'Asia';
+                if (!continentMap[c]) continentMap[c] = { budget: 0, actual: 0 };
+                continentMap[c].budget += b.budget;
+            });
+
+            globalOrdersData.forEach(o => {
+                if (o.month > activeFilters.monthLimit) return;
+                // Find matching continent
+                let match = globalBudgetData.find(b => b.customer.toLowerCase() === o.customer.toLowerCase() || (b.country.toLowerCase() === o.country.toLowerCase() && b.category === o.category));
+                let c = match ? match.continent : 'Asia';
+                if (!continentMap[c]) continentMap[c] = { budget: 0, actual: 0 };
+                continentMap[c].actual += o.amount;
+            });
+
+            let continents = Object.keys(continentMap);
+            let budgetList = continents.map(c => continentMap[c].budget);
+            let actualList = continents.map(c => continentMap[c].actual);
+
+            const option = {
+                tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+                legend: { bottom: 0 },
+                grid: { left: '3%', right: '4%', bottom: '12%', containLabel: true },
+                xAxis: { type: 'value', axisLabel: { formatter: v => '$' + (v/1000) + 'k' } },
+                yAxis: { type: 'category', data: continents },
+                series: [
+                    {
+                        name: '預算目標',
+                        type: 'bar',
+                        itemStyle: { color: '#cbd5e1' },
+                        data: budgetList
+                    },
+                    {
+                        name: '實際營收',
+                        type: 'bar',
+                        itemStyle: { color: '#6366f1' },
+                        data: actualList
+                    }
+                ]
+            };
+            chartContinentInstance.setOption(option, true);
+        }
+
+        function renderChartTopCustomers(budgets, orders) {
+            let customerMap = {};
+
+            // Collect all unique customers
+            budgets.forEach(b => {
+                if (!customerMap[b.customer]) {
+                    customerMap[b.customer] = { customer: b.customer, budget: 0, actual: 0 };
+                }
+                customerMap[b.customer].budget += b.budget;
+            });
+
+            orders.forEach(o => {
+                if (!customerMap[o.customer]) {
+                    customerMap[o.customer] = { customer: o.customer, budget: 0, actual: 0 };
+                }
+                customerMap[o.customer].actual += o.amount;
+            });
+
+            // Sort by Actual revenue descending & pick top 10
+            let sortedArr = Object.values(customerMap)
+                .filter(c => c.customer !== '')
+                .sort((a, b) => b.actual - a.actual)
+                .slice(0, 10)
+                .reverse(); // reverse for bottom-to-top rendering
+
+            let names = sortedArr.map(i => i.customer.length > 12 ? i.customer.substring(0, 12) + '...' : i.customer);
+            let actuals = sortedArr.map(i => i.actual);
+            let budgetsVal = sortedArr.map(i => i.budget);
+
+            const option = {
+                tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+                legend: { bottom: 0 },
+                grid: { left: '3%', right: '4%', bottom: '12%', containLabel: true },
+                xAxis: { type: 'value', axisLabel: { formatter: v => '$' + (v/1000) + 'k' } },
+                yAxis: { type: 'category', data: names },
+                series: [
+                    {
+                        name: '實際營收',
+                        type: 'bar',
+                        itemStyle: { color: '#f59e0b', borderRadius: [0, 4, 4, 0] },
+                        data: actuals
+                    },
+                    {
+                        name: '年度預算',
+                        type: 'bar',
+                        itemStyle: { color: '#e2e8f0' },
+                        data: budgetsVal
+                    }
+                ]
+            };
+            chartTopCustomersInstance.setOption(option, true);
+        }
+
+        function renderTable(budgets, orders) {
+            if (!budgets || !orders) {
+                // Get from filtered context
+                budgets = globalBudgetData.filter(item => {
+                    if (activeFilters.category !== 'ALL' && item.category !== activeFilters.category) return false;
+                    if (activeFilters.continent !== 'ALL' && item.continent !== activeFilters.continent) return false;
+                    return true;
+                });
+                orders = globalOrdersData.filter(item => {
+                    if (item.month > activeFilters.monthLimit) return false;
+                    if (activeFilters.category !== 'ALL' && item.category !== activeFilters.category) return false;
+                    return true;
+                });
+            }
+
+            const searchKey = document.getElementById('table-search').value.toLowerCase().trim();
+
+            // Aggregation by Customer / Country / Category
+            let masterMap = {};
+
+            budgets.forEach(b => {
+                let key = `${b.category}_${b.country}_${b.customer}`.toLowerCase();
+                if (!masterMap[key]) {
+                    masterMap[key] = {
+                        category: b.category,
+                        continent: b.continent,
+                        country: b.country,
+                        customer: b.customer,
+                        budget: 0,
+                        actual: 0
+                    };
+                }
+                masterMap[key].budget += b.budget;
+            });
+
+            orders.forEach(o => {
+                let directKey = `${o.category}_${o.country}_${o.customer}`.toLowerCase();
+                if (masterMap[directKey]) {
+                    masterMap[directKey].actual += o.amount;
+                } else {
+                    // Search if customer exists with different casing
+                    let foundKey = Object.keys(masterMap).find(k => masterMap[k].customer.toLowerCase() === o.customer.toLowerCase());
+                    if (foundKey) {
+                        masterMap[foundKey].actual += o.amount;
+                    } else {
+                        // Fallback: Create new entry
+                        let fallbackContinent = 'Asia';
+                        masterMap[directKey] = {
+                            category: o.category,
+                            continent: fallbackContinent,
+                            country: o.country,
+                            customer: o.customer,
+                            budget: 0,
+                            actual: o.amount
+                        };
+                    }
+                }
+            });
+
+            let tableRows = Object.values(masterMap).map(item => {
+                let rate = item.budget > 0 ? (item.actual / item.budget) * 100 : (item.actual > 0 ? 100 : 0);
+                let variance = item.actual - item.budget;
+                return {
+                    ...item,
+                    rate: rate,
+                    variance: variance
+                };
+            });
+
+            // Filter Search Text
+            if (searchKey) {
+                tableRows = tableRows.filter(r => 
+                    r.customer.toLowerCase().includes(searchKey) ||
+                    r.country.toLowerCase().includes(searchKey) ||
+                    r.continent.toLowerCase().includes(searchKey) ||
+                    r.category.toLowerCase().includes(searchKey)
+                );
+            }
+
+            // Sort Field
+            tableRows.sort((a, b) => {
+                let valA = a[currentSortField];
+                let valB = b[currentSortField];
+                if (typeof valA === 'string') {
+                    return currentSortAsc ? valA.localeCompare(valB) : valB.localeCompare(valA);
+                }
+                return currentSortAsc ? valA - valB : valB - valA;
+            });
+
+            const tbody = document.getElementById('detail-table-body');
+            tbody.innerHTML = '';
+
+            if (tableRows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-slate-400">尚無符合篩選條件之明細資料</td></tr>`;
+                document.getElementById('table-row-count').innerText = '0';
+                return;
+            }
+
+            document.getElementById('table-row-count').innerText = tableRows.length.toLocaleString();
+
+            tableRows.forEach(r => {
+                let tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 transition border-b border-slate-100';
+
+                let rateBadgeClass = 'bg-slate-100 text-slate-600';
+                if (r.rate < 70) rateBadgeClass = 'bg-rose-50 text-rose-600 border border-rose-200';
+                else if (r.rate < 90) rateBadgeClass = 'bg-amber-50 text-amber-600 border border-amber-200';
+                else rateBadgeClass = 'bg-emerald-50 text-emerald-600 border border-emerald-200';
+
+                let varClass = r.variance >= 0 ? 'text-emerald-600 font-medium' : 'text-rose-600 font-medium';
+
+                tr.innerHTML = `
+                    <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-semibold ${r.category === '子公司' ? 'bg-sky-100 text-sky-800' : 'bg-amber-100 text-amber-800'}">${r.category}</span></td>
+                    <td class="p-3 text-slate-500">${r.continent || '-'}</td>
+                    <td class="p-3 font-medium">${r.country}</td>
+                    <td class="p-3 font-semibold text-slate-800">${r.customer}</td>
+                    <td class="p-3 text-right font-mono">${formatCurrency(r.budget)}</td>
+                    <td class="p-3 text-right font-mono text-blue-600 font-semibold">${formatCurrency(r.actual)}</td>
+                    <td class="p-3 text-right">
+                        <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${rateBadgeClass}">${formatPercent(r.rate)}</span>
+                    </td>
+                    <td class="p-3 text-right font-mono ${varClass}">${r.variance >= 0 ? '+' : ''}${formatCurrency(r.variance)}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function sortTable(field) {
+            if (currentSortField === field) {
+                currentSortAsc = !currentSortAsc;
+            } else {
+                currentSortField = field;
+                currentSortAsc = false; // default desc
+            }
+            renderTable();
+        }
+
+        function exportTableToExcel() {
+            if (globalBudgetData.length === 0 && globalOrdersData.length === 0) {
+                alert('無可匯出之資料！');
+                return;
+            }
+
+            // Aggregate current dashboard data
+            let exportData = [];
+            const tbody = document.getElementById('detail-table-body');
+            const rows = tbody.querySelectorAll('tr');
+
+            rows.forEach(tr => {
+                const cols = tr.querySelectorAll('td');
+                if (cols.length >= 8) {
+                    exportData.push({
+                        '組織類別': cols[0].innerText.trim(),
+                        '大洲': cols[1].innerText.trim(),
+                        '國家': cols[2].innerText.trim(),
+                        '客戶/通路名稱': cols[3].innerText.trim(),
+                        '年度預算 ($)': cols[4].innerText.trim(),
+                        '實際營收 ($)': cols[5].innerText.trim(),
+                        '達成率 (%)': cols[6].innerText.trim(),
+                        '預算差額 ($)': cols[7].innerText.trim()
+                    });
+                }
+            });
+
+            const worksheet = XLSX.utils.json_to_sheet(exportData);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, '達成率交叉分析表');
+            XLSX.writeFile(workbook, `業績預算與達成率分析表_${new Date().toISOString().slice(0,10)}.xlsx`);
+        }
+
+        function loadSampleData() {
+            // Mock Budget Data
+            const mockBudgets = [
+                { continent: 'N. America', country: 'USA', customer: 'Amazon US', category: '子公司', budget: 1500000 },
+                { continent: 'N. America', country: 'USA', customer: 'Walmart', category: '子公司', budget: 1200000 },
+                { continent: 'Europe', country: 'Germany', customer: 'Metro AG', category: '子公司', budget: 900000 },
+                { continent: 'Europe', country: 'UK', customer: 'Tesco PLC', category: '子公司', budget: 800000 },
+                { continent: 'Asia', country: 'Japan', customer: 'Rakuten Inc', category: '經銷商', budget: 600000 },
+                { continent: 'Asia', country: 'Taiwan', customer: 'Momo Tech', category: '經銷商', budget: 500000 },
+                { continent: 'Asia', country: 'Singapore', customer: 'Shopee SG', category: '經銷商', budget: 450000 },
+                { continent: 'Oceania', country: 'Australia', customer: 'Woolworths', category: '經銷商', budget: 400000 },
+                { continent: 'Mid. East', country: 'UAE', customer: 'Noon Gulf', category: '經銷商', budget: 350000 },
+                { continent: 'America', country: 'Brazil', customer: 'Mercado Livre', category: '經銷商', budget: 300000 }
+            ];
+
+            globalBudgetData = mockBudgets;
+            let totalB = mockBudgets.reduce((s,b) => s + b.budget, 0);
+
+            budgetMetaInfo = {
+                year: '2025',
+                total: totalB,
+                count: mockBudgets.length,
+                updatedAt: new Date().toLocaleString('zh-TW', { hour12: false })
+            };
+
+            // Save sample budget to localStorage
+            localStorage.setItem(STORAGE_BUDGET_KEY, JSON.stringify(globalBudgetData));
+            localStorage.setItem(STORAGE_BUDGET_META, JSON.stringify(budgetMetaInfo));
+
+            // Mock Monthly Orders (Months 1 to 8)
+            const mockOrders = [];
+            const customers = mockBudgets;
+
+            for (let m = 1; m <= 8; m++) {
+                customers.forEach((c, idx) => {
+                    let baseAmount = (c.budget / 12) * (0.8 + Math.random() * 0.45);
+                    mockOrders.push({
+                        category: c.category,
+                        country: c.country,
+                        customer: c.customer,
+                        orderNo: `ORD-20250${m}-${idx + 10}`,
+                        amount: Math.round(baseAmount),
+                        status: 'shipped',
+                        month: m
+                    });
+                });
+            }
+
+            globalOrdersData = mockOrders;
+            ordersMetaInfo = {
+                monthRange: '1 月 ~ 8 月',
+                maxMonth: 8,
+                count: mockOrders.length,
+                updatedAt: new Date().toLocaleString('zh-TW', { hour12: false })
+            };
+
+            document.getElementById('filter-month-slider').value = 8;
+            activeFilters.monthLimit = 8;
+            document.getElementById('month-range-label').innerText = '8 月';
+
+            updateBudgetCardUI();
+            updateOrdersCardUI();
+            updateDashboard();
+        }
+
+        function resetAllData() {
+            if (!confirm('確定要清空所有預算與訂單資料嗎？')) return;
+            localStorage.removeItem(STORAGE_BUDGET_KEY);
+            localStorage.removeItem(STORAGE_BUDGET_META);
+
+            globalBudgetData = [];
+            globalOrdersData = [];
+            budgetMetaInfo = null;
+            ordersMetaInfo = null;
+
+            document.getElementById('budget-info').classList.add('hidden');
+            document.getElementById('orders-info').classList.add('hidden');
+
+            document.getElementById('budget-status-badge').className = 'px-2 py-0.5 text-xs font-medium rounded-full bg-slate-100 text-slate-500';
+            document.getElementById('budget-status-badge').innerText = '未載入';
+
+            document.getElementById('orders-status-badge').className = 'px-2 py-0.5 text-xs font-medium rounded-full bg-slate-100 text-slate-500';
+            document.getElementById('orders-status-badge').innerText = '未載入';
+
+            updateDashboard();
+        }
+    </script>
+</body>
+</html>

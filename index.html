@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 作品集 - 智慧互動應用展示平台</title>
+    <meta name="description" content="AI 作品集：精選 3 款現代化純前端互動 Web 應用，包含商業分析儀表板、互動旅遊地圖與健康飲水紀錄。">
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;600;700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', '"Noto Sans TC"', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        },
+                        dark: {
+                            bg: '#090d16',
+                            card: 'rgba(17, 24, 39, 0.75)',
+                            cardBorder: 'rgba(255, 255, 255, 0.08)',
+                            header: 'rgba(9, 13, 22, 0.85)',
+                        }
+                    },
+                    animation: {
+                        'blob': 'blob 12s infinite cubic-bezier(0.4, 0, 0.2, 1)',
+                        'float': 'float 4s ease-in-out infinite',
+                        'pulse-glow': 'pulseGlow 2.5s infinite',
+                        'wave-slow': 'wave 8s linear infinite',
+                    },
+                    keyframes: {
+                        blob: {
+                            '0%, 100%': { transform: 'translate(0px, 0px) scale(1)' },
+                            '33%': { transform: 'translate(30px, -40px) scale(1.1)' },
+                            '66%': { transform: 'translate(-20px, 20px) scale(0.95)' },
+                        },
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0px)' },
+                            '50%': { transform: 'translateY(-8px)' },
+                        },
+                        pulseGlow: {
+                            '0%, 100%': { opacity: '0.4' },
+                            '50%': { opacity: '0.8' },
+                        },
+                        wave: {
+                            '0%': { transform: 'translateX(0)' },
+                            '100%': { transform: 'translateX(-50%)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Styling & Glassmorphism */
+        * {
+            box-sizing: border-box;
+            transition: background-color 0.3s ease, border-color 0.3s ease;
+        }
+
+        /* Glassmorphism Classes */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(226, 232, 240, 0.8);
+        }
+
+        .dark .glass-panel {
+            background: rgba(17, 24, 39, 0.7);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .glass-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.03);
+            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .dark .glass-card {
+            background: rgba(17, 24, 39, 0.65);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.07);
+            box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+        }
+
+        .glass-card:hover {
+            transform: translateY(-6px);
+            box-shadow: 0 20px 35px -10px rgba(99, 102, 241, 0.2);
+            border-color: rgba(99, 102, 241, 0.4);
+        }
+
+        /* Gradient Glow Background */
+        .glow-orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(80px);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        .dark ::-webkit-scrollbar-thumb {
+            background: #334155;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .dark ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+
+        /* Hero Text Gradient */
+        .text-gradient {
+            background: linear-gradient(135deg, #6366f1 0%, #a855f7 50%, #ec4899 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* Card Banner Illustrations */
+        .card-cover {
+            height: 180px;
+            position: relative;
+            overflow: hidden;
+            border-radius: 12px 12px 0 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-[#080c14] text-slate-800 dark:text-slate-100 min-h-screen flex flex-col font-sans relative overflow-x-hidden selection:bg-indigo-500 selection:text-white">
+
+    <!-- Ambient Glowing Background Elements -->
+    <div class="fixed inset-0 overflow-hidden pointer-events-none z-0">
+        <div class="glow-orb w-96 h-96 bg-indigo-500/20 dark:bg-indigo-600/15 top-10 -left-20 animate-blob"></div>
+        <div class="glow-orb w-96 h-96 bg-purple-500/20 dark:bg-purple-600/15 top-80 -right-20 animate-blob" style="animation-delay: 3s;"></div>
+        <div class="glow-orb w-80 h-80 bg-cyan-500/20 dark:bg-cyan-600/15 -bottom-20 left-1/3 animate-blob" style="animation-delay: 6s;"></div>
+    </div>
+
+    <!-- Navigation Header -->
+    <header class="sticky top-0 z-40 w-full glass-panel border-b transition-all duration-300">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <!-- Brand Logo -->
+            <a href="#" class="flex items-center gap-3 group">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/25 group-hover:scale-105 transition-transform">
+                    <i class="fa-solid fa-shapes text-lg"></i>
+                </div>
+                <div class="flex flex-col">
+                    <span class="text-xl font-black tracking-tight flex items-center gap-2">
+                        AI 作品集
+                        <span class="text-[10px] font-semibold tracking-wider uppercase px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-800/50">PRO</span>
+                    </span>
+                    <span class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Interactive Web Suite</span>
+                </div>
+            </a>
+
+            <!-- Right Controls: Status Badge + Theme Switcher -->
+            <div class="flex items-center gap-3">
+                <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60 text-xs text-slate-600 dark:text-slate-300">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+                    <span class="font-medium">3 款互動應用即開即用</span>
+                </div>
+
+                <!-- Theme Toggle Button -->
+                <button id="themeToggle" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/90 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700/80 text-slate-600 dark:text-amber-400 transition-colors shadow-sm" title="切換深淺模式" aria-label="切換深淺模式">
+                    <i id="themeIcon" class="fa-solid fa-moon text-base"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-grow z-10 relative">
+
+        <!-- Hero Section -->
+        <section class="pt-12 pb-10 sm:pt-16 sm:pb-14 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto text-center">
+            <!-- Sparkle Badge -->
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/60 dark:border-indigo-800/60 text-indigo-700 dark:text-indigo-300 text-xs font-semibold mb-6 shadow-sm">
+                <i class="fa-solid fa-wand-magic-sparkles text-indigo-500"></i>
+                <span>現代化互動式 Web 應用系列</span>
+            </div>
+
+            <!-- Main Heading -->
+            <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight mb-4">
+                探索精選 <span class="text-gradient">AI 作品集</span>
+            </h1>
+
+            <!-- Subtitle -->
+            <p class="max-w-2xl mx-auto text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed font-normal mb-8">
+                匯集商業智能數據分析、台灣全島互動旅遊圖資與每日健康打卡系統。<br class="hidden sm:inline">純前端架構、響應式設計，點擊即可暢快體驗！
+            </p>
+
+            <!-- Quick Stats Row -->
+            <div class="grid grid-cols-3 max-w-lg mx-auto gap-3 sm:gap-4 py-4 px-5 rounded-2xl glass-panel shadow-sm">
+                <div class="text-center">
+                    <div class="text-xl sm:text-2xl font-extrabold text-indigo-600 dark:text-indigo-400" id="totalAppsCount">3</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400 font-medium">精選作品</div>
+                </div>
+                <div class="text-center border-x border-slate-200 dark:border-slate-800">
+                    <div class="text-xl sm:text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">100%</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400 font-medium">RWD 支援</div>
+                </div>
+                <div class="text-center">
+                    <div class="text-xl sm:text-2xl font-extrabold text-cyan-600 dark:text-cyan-400">0s</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400 font-medium">免安裝即玩</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Filters & Search Toolbar -->
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-8">
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-4 p-3 rounded-2xl glass-panel">
+                
+                <!-- Category Filter Buttons -->
+                <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0" id="filterTabs">
+                    <button data-filter="all" class="filter-btn active px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 bg-indigo-600 text-white shadow-md shadow-indigo-600/30">
+                        <i class="fa-solid fa-grid-2 mr-1.5"></i>全部作品 (3)
+                    </button>
+                    <button data-filter="business" class="filter-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+                        <i class="fa-solid fa-chart-line mr-1.5 text-blue-500"></i>數據分析
+                    </button>
+                    <button data-filter="travel" class="filter-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+                        <i class="fa-solid fa-map-location-dot mr-1.5 text-emerald-500"></i>旅遊地圖
+                    </button>
+                    <button data-filter="health" class="filter-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+                        <i class="fa-solid fa-droplet mr-1.5 text-cyan-500"></i>健康生活
+                    </button>
+                </div>
+
+                <!-- Search Input -->
+                <div class="relative w-full sm:w-72">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                    <input type="text" id="searchInput" placeholder="搜尋作品名稱或關鍵字..." 
+                        class="w-full pl-9 pr-4 py-2 rounded-xl text-xs sm:text-sm bg-slate-100/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700/80 text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+                </div>
+            </div>
+        </section>
+
+        <!-- Project Cards Grid -->
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20">
+            <div id="cardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+
+                <!-- CARD 1: Business Analysis -->
+                <article class="project-card glass-card rounded-2xl flex flex-col group overflow-hidden" data-category="business" data-title="業績預算與訂單達成率分析儀表板" data-tags="商業 數據分析 圖表 echarts excel">
+                    <!-- Cover Header -->
+                    <div class="card-cover bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950 p-6 flex flex-col justify-between border-b border-slate-200/20 dark:border-white/5 relative">
+                        <!-- Floating Tech Stack Background -->
+                        <div class="absolute inset-0 opacity-15 bg-[radial-gradient(#38bdf8_1px,transparent_1px)] [background-size:16px_16px]"></div>
+                        
+                        <!-- Top Badges -->
+                        <div class="flex items-center justify-between w-full z-10">
+                            <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold tracking-wide uppercase bg-blue-500/20 text-blue-300 border border-blue-400/30 backdrop-blur-md">
+                                <i class="fa-solid fa-chart-pie mr-1"></i>數據分析
+                            </span>
+                            <span class="text-xs text-blue-200/70 font-mono">v1.0</span>
+                        </div>
+
+                        <!-- Center Illustration Mockup -->
+                        <div class="relative z-10 flex items-center justify-center gap-3 my-auto py-2">
+                            <!-- Mini EChart Simulation -->
+                            <div class="flex items-end gap-1.5 h-16 px-4 py-2 bg-slate-900/60 rounded-xl border border-blue-500/20 backdrop-blur-md shadow-inner">
+                                <div class="w-3 bg-blue-500/50 rounded-t h-8 group-hover:h-10 transition-all duration-300"></div>
+                                <div class="w-3 bg-cyan-400 rounded-t h-12 group-hover:h-14 transition-all duration-300"></div>
+                                <div class="w-3 bg-indigo-500 rounded-t h-6 group-hover:h-8 transition-all duration-300"></div>
+                                <div class="w-3 bg-sky-400 rounded-t h-14 group-hover:h-16 transition-all duration-300"></div>
+                                <div class="w-3 bg-blue-600 rounded-t h-10 group-hover:h-12 transition-all duration-300"></div>
+                            </div>
+                            <div class="flex flex-col gap-1.5">
+                                <div class="w-16 h-3 rounded bg-blue-500/40"></div>
+                                <div class="w-12 h-2.5 rounded bg-cyan-500/30"></div>
+                            </div>
+                        </div>
+
+                        <!-- Tech Pills Bottom -->
+                        <div class="flex items-center gap-1.5 z-10">
+                            <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800/80 text-slate-300 border border-slate-700 font-mono">ECharts 5.4</span>
+                            <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800/80 text-slate-300 border border-slate-700 font-mono">Excel SheetJS</span>
+                        </div>
+                    </div>
+
+                    <!-- Card Body -->
+                    <div class="p-6 flex flex-col flex-grow justify-between">
+                        <div>
+                            <div class="flex items-start justify-between gap-2 mb-2">
+                                <h3 class="text-xl font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                                    業績預算與訂單達成率分析儀表板
+                                </h3>
+                            </div>
+                            
+                            <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-4 line-clamp-2">
+                                專為企業營運決策打造的高效分析儀表板，支援預算目標比對、各區訂單達成率動態圖表與 Excel 資料匯入分析。
+                            </p>
+
+                            <!-- Feature Tags / Highlights -->
+                            <div class="space-y-1.5 mb-6 text-xs text-slate-500 dark:text-slate-400">
+                                <div class="flex items-center gap-2">
+                                    <i class="fa-solid fa-check text-blue-500"></i>
+                                    <span>KPI 目標達成率即時計算與多維圖表</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <i class="fa-solid fa-check text-blue-500"></i>
+                                    <span>支援 Excel 匯入 / 匯出與即時條件篩選</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <div class="pt-4 border-t border-slate-100 dark:border-slate-800/80 flex items-center gap-2">
+                            <!-- Primary Open Button -->
+                            <a href="BusinessAnalysis_v01.html" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 active:scale-[0.98] transition-all shadow-md shadow-blue-500/25">
+                                <span>開啟遊戲</span>
+                                <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
+                            </a>
+                            <!-- Quick Preview Button -->
+                            <button onclick="openPreviewModal('BusinessAnalysis_v01.html', '業績預算與訂單達成率分析儀表板')" class="px-3.5 py-2.5 rounded-xl font-medium text-sm text-slate-600 dark:text-slate-300 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors" title="快速預覽">
+                                <i class="fa-regular fa-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- CARD 2: Taiwan Tourist Map -->
+                <article class="project-card glass-card rounded-2xl flex flex-col group overflow-hidden" data-category="travel" data-title="台灣玩透透 | 互動旅遊地圖" data-tags="旅遊 地圖 台灣 景點 leaflet openstreetmap">
+                    <!-- Cover Header -->
+                    <div class="card-cover bg-gradient-to-br from-emerald-950 via-teal-950 to-slate-950 p-6 flex flex-col justify-between border-b border-slate-200/20 dark:border-white/5 relative">
+                        <!-- Background Grid -->
+                        <div class="absolute inset-0 opacity-15 bg-[radial-gradient(#34d399_1px,transparent_1px)] [background-size:16px_16px]"></div>
+                        
+                        <!-- Top Badges -->
+                        <div class="flex items-center justify-between w-full z-10">
+                            <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold tracking-wide uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 backdrop-blur-md">
+                                <i class="fa-solid fa-map-location mr-1"></i>旅遊探索
+                            </span>
+                            <span class="text-xs text-emerald-200/70 font-mono">v1.0</span>
+                        </div>
+
+                        <!-- Center Illustration Mockup -->
+                        <div class="relative z-10 flex items-center justify-center gap-4 my-auto py-2">
+                            <!-- Mini Map Pin Graphic -->
+                            <div class="w-14 h-14 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-400 text-2xl shadow-lg backdrop-blur-md group-hover:scale-110 transition-transform">
+                                <i class="fa-solid fa-location-dot animate-bounce text-emerald-300"></i>
+                            </div>
+                            <div class="flex flex-col">
+                                <span class="text-xs font-semibold text-emerald-200">Taiwan Map</span>
+                                <span class="text-[11px] text-emerald-400/80">全台景點探索圖資</span>
+                            </div>
+                        </div>
+
+                        <!-- Tech Pills Bottom -->
+                        <div class="flex items-center gap-1.5 z-10">
+                            <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800/80 text-slate-300 border border-slate-700 font-mono">Leaflet.js</span>
+                            <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800/80 text-slate-300 border border-slate-700 font-mono">OpenStreetMap</span>
+                        </div>
+                    </div>
+
+                    <!-- Card Body -->
+                    <div class="p-6 flex flex-col flex-grow justify-between">
+                        <div>
+                            <div class="flex items-start justify-between gap-2 mb-2">
+                                <h3 class="text-xl font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                                    台灣玩透透 | 互動旅遊地圖
+                                </h3>
+                            </div>
+                            
+                            <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-4 line-clamp-2">
+                                沉浸式全台互動旅遊指南，整合 Leaflet 地圖、縣市地標篩選、私房景點標記與精選旅遊路線資訊。
+                            </p>
+
+                            <!-- Feature Highlights -->
+                            <div class="space-y-1.5 mb-6 text-xs text-slate-500 dark:text-slate-400">
+                                <div class="flex items-center gap-2">
+                                    <i class="fa-solid fa-check text-emerald-500"></i>
+                                    <span>各縣市熱門景點動態錨點與即時導航</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <i class="fa-solid fa-check text-emerald-500"></i>
+                                    <span>主題標籤快速篩選（自然、美食、人文）</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <div class="pt-4 border-t border-slate-100 dark:border-slate-800/80 flex items-center gap-2">
+                            <!-- Primary Open Button -->
+                            <a href="TaiwanTouristMap_v01.html" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 active:scale-[0.98] transition-all shadow-md shadow-emerald-500/25">
+                                <span>開啟遊戲</span>
+                                <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
+                            </a>
+                            <!-- Quick Preview Button -->
+                            <button onclick="openPreviewModal('TaiwanTouristMap_v01.html', '台灣玩透透 | 互動旅遊地圖')" class="px-3.5 py-2.5 rounded-xl font-medium text-sm text-slate-600 dark:text-slate-300 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors" title="快速預覽">
+                                <i class="fa-regular fa-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- CARD 3: Hydration Tracker -->
+                <article class="project-card glass-card rounded-2xl flex flex-col group overflow-hidden" data-category="health" data-title="每日喝開水統計與紀錄" data-tags="健康 生活 飲水 紀錄 chartjs confetti">
+                    <!-- Cover Header -->
+                    <div class="card-cover bg-gradient-to-br from-cyan-950 via-sky-950 to-slate-950 p-6 flex flex-col justify-between border-b border-slate-200/20 dark:border-white/5 relative">
+                        <!-- Background Grid -->
+                        <div class="absolute inset-0 opacity-15 bg-[radial-gradient(#38bdf8_1px,transparent_1px)] [background-size:16px_16px]"></div>
+                        
+                        <!-- Top Badges -->
+                        <div class="flex items-center justify-between w-full z-10">
+                            <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold tracking-wide uppercase bg-cyan-500/20 text-cyan-300 border border-cyan-400/30 backdrop-blur-md">
+                                <i class="fa-solid fa-heart-pulse mr-1"></i>健康生活
+                            </span>
+                            <span class="text-xs text-cyan-200/70 font-mono">v1.0</span>
+                        </div>
+
+                        <!-- Center Illustration Mockup -->
+                        <div class="relative z-10 flex items-center justify-center gap-4 my-auto py-2">
+                            <!-- Water Bottle Wave Simulation -->
+                            <div class="w-14 h-14 rounded-2xl bg-cyan-500/20 border border-cyan-400/30 flex items-center justify-center text-cyan-300 text-2xl shadow-lg backdrop-blur-md group-hover:scale-110 transition-transform">
+                                <i class="fa-solid fa-droplet animate-pulse text-cyan-300"></i>
+                            </div>
+                            <div class="flex flex-col">
+                                <span class="text-xs font-semibold text-cyan-200">Hydration Goal</span>
+                                <span class="text-[11px] text-cyan-400/80">波浪水位 · 打卡彩花</span>
+                            </div>
+                        </div>
+
+                        <!-- Tech Pills Bottom -->
+                        <div class="flex items-center gap-1.5 z-10">
+                            <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800/80 text-slate-300 border border-slate-700 font-mono">Chart.js</span>
+                            <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800/80 text-slate-300 border border-slate-700 font-mono">Canvas Confetti</span>
+                        </div>
+                    </div>
+
+                    <!-- Card Body -->
+                    <div class="p-6 flex flex-col flex-grow justify-between">
+                        <div>
+                            <div class="flex items-start justify-between gap-2 mb-2">
+                                <h3 class="text-xl font-bold text-slate-900 dark:text-white group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition-colors">
+                                    每日喝開水統計與紀錄
+                                </h3>
+                            </div>
+                            
+                            <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-4 line-clamp-2">
+                                養成每日良好補水習慣的趣味打卡工具，具備即時動態水位波浪、達標成就彩花特效與每週飲水統計圖表。
+                            </p>
+
+                            <!-- Feature Highlights -->
+                            <div class="space-y-1.5 mb-6 text-xs text-slate-500 dark:text-slate-400">
+                                <div class="flex items-center gap-2">
+                                    <i class="fa-solid fa-check text-cyan-500"></i>
+                                    <span>生動的波浪水位動畫與打卡達標慶祝彩花</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <i class="fa-solid fa-check text-cyan-500"></i>
+                                    <span>歷史飲水量趨勢圖表與客製化飲水目標</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <div class="pt-4 border-t border-slate-100 dark:border-slate-800/80 flex items-center gap-2">
+                            <!-- Primary Open Button -->
+                            <a href="hydroation_Tracker_v01.html" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-cyan-600 to-sky-600 hover:from-cyan-500 hover:to-sky-500 active:scale-[0.98] transition-all shadow-md shadow-cyan-500/25">
+                                <span>開啟遊戲</span>
+                                <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
+                            </a>
+                            <!-- Quick Preview Button -->
+                            <button onclick="openPreviewModal('hydroation_Tracker_v01.html', '每日喝開水統計與紀錄')" class="px-3.5 py-2.5 rounded-xl font-medium text-sm text-slate-600 dark:text-slate-300 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors" title="快速預覽">
+                                <i class="fa-regular fa-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+                </article>
+
+            </div>
+
+            <!-- No Results Feedback Message -->
+            <div id="noResults" class="hidden text-center py-16">
+                <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 text-2xl">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                </div>
+                <h4 class="text-lg font-bold text-slate-700 dark:text-slate-200 mb-1">找不到相符的作品</h4>
+                <p class="text-sm text-slate-500 dark:text-slate-400">請嘗試更換關鍵字或點選「全部作品」分類標籤。</p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Quick Live Preview Modal -->
+    <div id="previewModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-3 sm:p-6 bg-black/75 backdrop-blur-md opacity-0 transition-opacity duration-300">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-6xl h-[88vh] flex flex-col shadow-2xl overflow-hidden transform scale-95 transition-transform duration-300" id="modalContainer">
+            
+            <!-- Modal Header Bar -->
+            <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-950/80">
+                <div class="flex items-center gap-3">
+                    <span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span>
+                    <span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span>
+                    <span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span>
+                    <span id="modalTitle" class="ml-2 font-bold text-sm sm:text-base text-slate-800 dark:text-slate-100 truncate max-w-[200px] sm:max-w-md">即時預覽</span>
+                </div>
+
+                <!-- Viewport & Action Controls -->
+                <div class="flex items-center gap-2">
+                    <!-- Responsive Viewport Switcher -->
+                    <div class="hidden sm:flex items-center bg-slate-200/80 dark:bg-slate-800 p-0.5 rounded-lg text-xs">
+                        <button onclick="setModalViewport('100%')" class="px-2.5 py-1 rounded-md text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 font-medium transition-colors" title="桌面尺寸">
+                            <i class="fa-solid fa-desktop mr-1"></i>全寬
+                        </button>
+                        <button onclick="setModalViewport('768px')" class="px-2.5 py-1 rounded-md text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 font-medium transition-colors" title="平板尺寸">
+                            <i class="fa-solid fa-tablet-screen-button mr-1"></i>平板
+                        </button>
+                        <button onclick="setModalViewport('414px')" class="px-2.5 py-1 rounded-md text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 font-medium transition-colors" title="手機尺寸">
+                            <i class="fa-solid fa-mobile-screen-button mr-1"></i>手機
+                        </button>
+                    </div>
+
+                    <!-- Direct Open Link -->
+                    <a id="modalExternalLink" href="#" target="_blank" class="p-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400 text-xs font-semibold flex items-center gap-1 transition-colors" title="新分頁開啟">
+                        <span class="hidden sm:inline">新分頁開啟</span>
+                        <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                    </a>
+
+                    <!-- Close Button -->
+                    <button onclick="closePreviewModal()" class="p-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors" title="關閉預覽">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Iframe Container -->
+            <div class="flex-1 bg-slate-100 dark:bg-black flex items-center justify-center overflow-hidden relative">
+                <div id="modalIframeWrapper" class="w-full h-full transition-all duration-300 flex items-center justify-center">
+                    <iframe id="previewIframe" src="" class="w-full h-full border-0 bg-white" allow="fullscreen" loading="lazy"></iframe>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-200 dark:border-slate-800/80 glass-panel mt-auto z-10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
+            <div class="flex items-center gap-2">
+                <div class="w-6 h-6 rounded-lg bg-indigo-600 text-white flex items-center justify-center text-[10px]">
+                    <i class="fa-solid fa-shapes"></i>
+                </div>
+                <span class="font-bold text-slate-700 dark:text-slate-200">AI 作品集</span>
+                <span>© 2026 All Rights Reserved.</span>
+            </div>
+            
+            <div class="flex items-center gap-4 text-slate-500 dark:text-slate-400">
+                <span>純前端架構 (Zero Backend)</span>
+                <span>•</span>
+                <span>RWD 響應式相容</span>
+                <span>•</span>
+                <span>即開即用</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Interactive Script -->
+    <script>
+        // Theme Toggle Logic
+        const themeToggleBtn = document.getElementById('themeToggle');
+        const themeIcon = document.getElementById('themeIcon');
+        const htmlElement = document.documentElement;
+
+        function updateTheme(isDark) {
+            if (isDark) {
+                htmlElement.classList.add('dark');
+                themeIcon.className = 'fa-solid fa-sun text-amber-400';
+                localStorage.setItem('theme', 'dark');
+            } else {
+                htmlElement.classList.remove('dark');
+                themeIcon.className = 'fa-solid fa-moon text-slate-600';
+                localStorage.setItem('theme', 'light');
+            }
+        }
+
+        // Initialize Theme from localStorage or default dark
+        const savedTheme = localStorage.getItem('theme');
+        if (savedTheme === 'light') {
+            updateTheme(false);
+        } else {
+            updateTheme(true);
+        }
+
+        themeToggleBtn.addEventListener('click', () => {
+            const isDark = htmlElement.classList.contains('dark');
+            updateTheme(!isDark);
+        });
+
+        // Filter and Search Logic
+        const filterBtns = document.querySelectorAll('.filter-btn');
+        const searchInput = document.getElementById('searchInput');
+        const projectCards = document.querySelectorAll('.project-card');
+        const noResults = document.getElementById('noResults');
+
+        let currentCategory = 'all';
+        let searchQuery = '';
+
+        function applyFilter() {
+            let visibleCount = 0;
+
+            projectCards.forEach(card => {
+                const category = card.getAttribute('data-category');
+                const title = card.getAttribute('data-title').toLowerCase();
+                const tags = card.getAttribute('data-tags').toLowerCase();
+
+                const matchesCategory = (currentCategory === 'all' || category === currentCategory);
+                const matchesSearch = (!searchQuery || title.includes(searchQuery) || tags.includes(searchQuery));
+
+                if (matchesCategory && matchesSearch) {
+                    card.style.display = 'flex';
+                    visibleCount++;
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+
+            if (visibleCount === 0) {
+                noResults.classList.remove('hidden');
+            } else {
+                noResults.classList.add('hidden');
+            }
+        }
+
+        filterBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                filterBtns.forEach(b => {
+                    b.classList.remove('bg-indigo-600', 'text-white', 'shadow-md', 'shadow-indigo-600/30', 'active');
+                    b.classList.add('text-slate-600', 'dark:text-slate-300', 'hover:bg-slate-100', 'dark:hover:bg-slate-800');
+                });
+
+                btn.classList.add('bg-indigo-600', 'text-white', 'shadow-md', 'shadow-indigo-600/30', 'active');
+                btn.classList.remove('text-slate-600', 'dark:text-slate-300', 'hover:bg-slate-100', 'dark:hover:bg-slate-800');
+
+                currentCategory = btn.getAttribute('data-filter');
+                applyFilter();
+            });
+        });
+
+        searchInput.addEventListener('input', (e) => {
+            searchQuery = e.target.value.trim().toLowerCase();
+            applyFilter();
+        });
+
+        // Modal Logic
+        const previewModal = document.getElementById('previewModal');
+        const modalContainer = document.getElementById('modalContainer');
+        const previewIframe = document.getElementById('previewIframe');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalExternalLink = document.getElementById('modalExternalLink');
+        const modalIframeWrapper = document.getElementById('modalIframeWrapper');
+
+        function openPreviewModal(url, title) {
+            modalTitle.textContent = title;
+            modalExternalLink.href = url;
+            previewIframe.src = url;
+            setModalViewport('100%');
+
+            previewModal.classList.remove('hidden');
+            setTimeout(() => {
+                previewModal.classList.remove('opacity-0');
+                modalContainer.classList.remove('scale-95');
+                modalContainer.classList.add('scale-100');
+            }, 10);
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closePreviewModal() {
+            previewModal.classList.add('opacity-0');
+            modalContainer.classList.remove('scale-100');
+            modalContainer.classList.add('scale-95');
+            setTimeout(() => {
+                previewModal.classList.add('hidden');
+                previewIframe.src = '';
+                document.body.style.overflow = '';
+            }, 250);
+        }
+
+        function setModalViewport(width) {
+            modalIframeWrapper.style.maxWidth = width;
+            if (width !== '100%') {
+                modalIframeWrapper.style.boxShadow = '0 0 40px rgba(0,0,0,0.5)';
+                modalIframeWrapper.style.borderRadius = '12px';
+            } else {
+                modalIframeWrapper.style.boxShadow = 'none';
+                modalIframeWrapper.style.borderRadius = '0';
+            }
+        }
+
+        // Close on escape key
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !previewModal.classList.contains('hidden')) {
+                closePreviewModal();
+            }
+        });
+
+        // Close on clicking backdrop outside container
+        previewModal.addEventListener('click', (e) => {
+            if (e.target === previewModal) {
+                closePreviewModal();
+            }
+        });
+    </script>
+</body>
+</html>

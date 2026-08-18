@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>每日喝開水統計與紀錄</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        water: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            200: '#bae6fd',
+                            300: '#7dd3fc',
+                            400: '#38bdf8',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                            800: '#075985',
+                            900: '#0c4a6e',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Noto Sans TC', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Wave animation */
+        @keyframes wave {
+            0% { transform: translateX(0) translateZ(0) scaleY(1); }
+            50% { transform: translateX(-25%) translateZ(0) scaleY(0.8); }
+            100% { transform: translateX(-50%) translateZ(0) scaleY(1); }
+        }
+        
+        .wave-bg {
+            animation: wave 10s linear infinite;
+        }
+
+        .wave-bg-fast {
+            animation: wave 6s linear infinite;
+        }
+
+        /* Glassmorphism utility */
+        .glass {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .dark .glass {
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        /* Water Fill Container */
+        .water-container {
+            mask-image: radial-gradient(white, black);
+        }
+
+        /* Pulse glow */
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 15px rgba(14, 165, 233, 0.3); }
+            50% { box-shadow: 0 0 30px rgba(14, 165, 233, 0.6); }
+        }
+
+        .glow-effect {
+            animation: pulse-glow 3s infinite;
+        }
+
+        /* Hide scrollbars for smooth UI */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-full font-sans transition-colors duration-300 flex flex-col pb-12">
+
+    <!-- Header Navigation -->
+    <header class="sticky top-0 z-30 glass border-b border-slate-200/50 dark:border-slate-800/50 px-4 py-3 sm:px-6">
+        <div class="max-w-5xl mx-auto flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="bg-gradient-to-tr from-water-500 to-cyan-400 p-2 rounded-2xl shadow-lg shadow-water-500/20 text-white">
+                    <i data-lucide="droplets" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold bg-gradient-to-r from-water-600 via-cyan-500 to-blue-600 bg-clip-text text-transparent">水份日誌</h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 font-medium">Daily Hydration Tracker</p>
+                </div>
+            </div>
+
+            <!-- Header Action Buttons -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button id="streakBadge" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 text-xs font-semibold border border-amber-200 dark:border-amber-800/40">
+                    <i data-lucide="flame" class="w-4 h-4 fill-amber-500 text-amber-500"></i>
+                    <span><span id="streakCount">0</span> 天連續達標</span>
+                </button>
+
+                <button id="reminderBtn" title="飲水提醒" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all">
+                    <i data-lucide="bell" class="w-5 h-5"></i>
+                </button>
+
+                <button id="calcModalBtn" title="計算建議飲水量" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all">
+                    <i data-lucide="calculator" class="w-5 h-5"></i>
+                </button>
+
+                <button id="settingsModalBtn" title="設定與目標" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all">
+                    <i data-lucide="settings" class="w-5 h-5"></i>
+                </button>
+
+                <button id="themeToggleBtn" title="切換深色/淺色模式" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all">
+                    <i data-lucide="moon" id="themeMoonIcon" class="w-5 h-5"></i>
+                    <i data-lucide="sun" id="themeSunIcon" class="w-5 h-5 hidden text-amber-400"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-5xl mx-auto px-4 sm:px-6 pt-6 w-full flex-grow space-y-6">
+
+        <!-- Top Hero Section: Water Level Glass & Main Metrics -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+            
+            <!-- Left Card: Dynamic Interactive Water Glass Container -->
+            <div class="lg:col-span-5 glass rounded-3xl p-6 flex flex-col justify-between items-center relative overflow-hidden shadow-xl shadow-water-500/5">
+                <div class="w-full flex justify-between items-center z-10">
+                    <div class="text-sm font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                        <i data-lucide="calendar" class="w-4 h-4"></i>
+                        <span id="currentDateStr">2026年8月17日</span>
+                    </div>
+                    <span id="targetStatusTag" class="text-xs px-2.5 py-1 rounded-full bg-water-100 text-water-700 dark:bg-water-900/60 dark:text-water-300 font-bold">
+                        努力中
+                    </span>
+                </div>
+
+                <!-- Glass Cup Visualization -->
+                <div class="relative w-48 h-64 my-6 flex items-center justify-center">
+                    <!-- Glass Outline Frame -->
+                    <div class="absolute inset-0 border-4 border-slate-300/80 dark:border-slate-600/80 rounded-b-3xl rounded-t-lg shadow-inner overflow-hidden backdrop-blur-xs flex flex-col justify-end bg-slate-100/30 dark:bg-slate-900/40">
+                        
+                        <!-- Water Fill Animation -->
+                        <div id="waterFill" class="w-full relative transition-all duration-1000 ease-out bg-gradient-to-t from-water-600 via-water-400 to-cyan-300" style="height: 0%;">
+                            
+                            <!-- Wave Overlay Top -->
+                            <div class="absolute -top-4 left-0 w-[200%] h-8 opacity-70">
+                                <svg class="wave-bg w-full h-full" viewBox="0 0 1200 120" preserveAspectRatio="none">
+                                    <path d="M0,0 C150,90 350,-40 500,50 C650,140 900,-20 1200,40 L1200,120 L0,120 Z" fill="#38bdf8"></path>
+                                </svg>
+                            </div>
+                            <div class="absolute -top-3 left-0 w-[200%] h-8 opacity-50">
+                                <svg class="wave-bg-fast w-full h-full" viewBox="0 0 1200 120" preserveAspectRatio="none">
+                                    <path d="M0,0 C200,60 400,-20 600,60 C800,120 1000,-10 1200,30 L1200,120 L0,120 Z" fill="#0284c7"></path>
+                                </svg>
+                            </div>
+
+                            <!-- Bubbles Effect -->
+                            <div class="absolute inset-0 overflow-hidden opacity-40">
+                                <div class="absolute w-2 h-2 rounded-full bg-white bottom-2 left-6 animate-ping"></div>
+                                <div class="absolute w-1.5 h-1.5 rounded-full bg-white bottom-8 right-10 animate-pulse"></div>
+                                <div class="absolute w-3 h-3 rounded-full bg-white bottom-12 left-16 animate-bounce"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Center Percentage Overlay Text -->
+                    <div class="absolute inset-0 flex flex-col items-center justify-center z-10 drop-shadow-md text-center">
+                        <span id="percentText" class="text-4xl font-extrabold text-slate-800 dark:text-white transition-all">0%</span>
+                        <span class="text-xs font-semibold text-slate-600 dark:text-slate-300 mt-0.5">當日達成率</span>
+                    </div>
+                </div>
+
+                <!-- Numerical Hydration Metrics -->
+                <div class="w-full text-center z-10">
+                    <div class="flex items-baseline justify-center gap-1">
+                        <span id="currentVolumeText" class="text-3xl font-extrabold text-water-600 dark:text-water-400">0</span>
+                        <span class="text-lg text-slate-500 dark:text-slate-400 font-medium">/</span>
+                        <span id="targetVolumeText" class="text-xl font-bold text-slate-600 dark:text-slate-300">2000</span>
+                        <span class="text-sm font-semibold text-slate-500">ml</span>
+                    </div>
+                    <p id="remainingVolumeText" class="text-xs text-slate-500 dark:text-slate-400 mt-1">還需補充 2000 ml 水分</p>
+                </div>
+            </div>
+
+            <!-- Right Card: Quick Drink Adding Control Panel -->
+            <div class="lg:col-span-7 glass rounded-3xl p-6 flex flex-col justify-between shadow-xl shadow-water-500/5 space-y-6">
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-lg font-bold flex items-center gap-2">
+                            <i data-lucide="plus-circle" class="w-5 h-5 text-water-500"></i>
+                            快速紀錄喝水
+                        </h2>
+                        <span class="text-xs text-slate-500 dark:text-slate-400">選擇類型與容量以記錄</span>
+                    </div>
+
+                    <!-- Beverage Category Selector -->
+                    <div class="mb-5">
+                        <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2">飲品種類 (將按水份折算)</label>
+                        <div class="grid grid-cols-3 sm:grid-cols-6 gap-2" id="beverageTypeContainer">
+                            <!-- JS dynamic beverage buttons -->
+                        </div>
+                    </div>
+
+                    <!-- Quick Volume Preset Buttons -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2">快捷容量 (毫升 ml)</label>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            <button onclick="addWater(200)" class="preset-btn group relative overflow-hidden bg-slate-100 hover:bg-water-500 dark:bg-slate-800 dark:hover:bg-water-600 p-3 rounded-2xl transition-all duration-200 border border-slate-200 dark:border-slate-700/50 flex flex-col items-center hover:text-white hover:shadow-lg hover:shadow-water-500/20 active:scale-95">
+                                <i data-lucide="cup-soda" class="w-6 h-6 mb-1 text-water-500 group-hover:text-white transition-colors"></i>
+                                <span class="font-bold text-sm">200 ml</span>
+                                <span class="text-[10px] text-slate-500 group-hover:text-white/80 dark:text-slate-400">一小杯水</span>
+                            </button>
+
+                            <button onclick="addWater(350)" class="preset-btn group relative overflow-hidden bg-slate-100 hover:bg-water-500 dark:bg-slate-800 dark:hover:bg-water-600 p-3 rounded-2xl transition-all duration-200 border border-slate-200 dark:border-slate-700/50 flex flex-col items-center hover:text-white hover:shadow-lg hover:shadow-water-500/20 active:scale-95">
+                                <i data-lucide="coffee" class="w-6 h-6 mb-1 text-water-500 group-hover:text-white transition-colors"></i>
+                                <span class="font-bold text-sm">350 ml</span>
+                                <span class="text-[10px] text-slate-500 group-hover:text-white/80 dark:text-slate-400">標準馬克杯</span>
+                            </button>
+
+                            <button onclick="addWater(500)" class="preset-btn group relative overflow-hidden bg-slate-100 hover:bg-water-500 dark:bg-slate-800 dark:hover:bg-water-600 p-3 rounded-2xl transition-all duration-200 border border-slate-200 dark:border-slate-700/50 flex flex-col items-center hover:text-white hover:shadow-lg hover:shadow-water-500/20 active:scale-95">
+                                <i data-lucide="glass-water" class="w-6 h-6 mb-1 text-water-500 group-hover:text-white transition-colors"></i>
+                                <span class="font-bold text-sm">500 ml</span>
+                                <span class="text-[10px] text-slate-500 group-hover:text-white/80 dark:text-slate-400">運動水瓶</span>
+                            </button>
+
+                            <button onclick="addWater(700)" class="preset-btn group relative overflow-hidden bg-slate-100 hover:bg-water-500 dark:bg-slate-800 dark:hover:bg-water-600 p-3 rounded-2xl transition-all duration-200 border border-slate-200 dark:border-slate-700/50 flex flex-col items-center hover:text-white hover:shadow-lg hover:shadow-water-500/20 active:scale-95">
+                                <i data-lucide="container" class="w-6 h-6 mb-1 text-water-500 group-hover:text-white transition-colors"></i>
+                                <span class="font-bold text-sm">700 ml</span>
+                                <span class="text-[10px] text-slate-500 group-hover:text-white/80 dark:text-slate-400">大容量手搖杯</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Custom Input Bar -->
+                <div class="pt-2 border-t border-slate-200/60 dark:border-slate-800">
+                    <form id="customWaterForm" class="flex gap-2">
+                        <div class="relative flex-grow">
+                            <input type="number" id="customInput" min="10" max="3000" placeholder="輸入自訂容量 (例如: 250)" required class="w-full pl-4 pr-12 py-3 rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-water-500 text-sm font-semibold transition-all">
+                            <span class="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">ml</span>
+                        </div>
+                        <button type="submit" class="px-5 py-3 rounded-2xl bg-gradient-to-r from-water-500 to-cyan-500 hover:from-water-600 hover:to-cyan-600 text-white font-bold text-sm shadow-md shadow-water-500/20 hover:shadow-lg hover:shadow-water-500/30 transition-all flex items-center gap-1 active:scale-95 whitespace-nowrap">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            紀錄
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Middle Section: Today's Intake Log & Statistics Charts -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Today's Record Timeline -->
+            <div class="lg:col-span-6 glass rounded-3xl p-6 shadow-xl shadow-water-500/5 flex flex-col h-[420px]">
+                <div class="flex items-center justify-between mb-4 flex-shrink-0">
+                    <h2 class="text-lg font-bold flex items-center gap-2">
+                        <i data-lucide="list-checks" class="w-5 h-5 text-water-500"></i>
+                        今日喝水紀錄
+                    </h2>
+                    <span id="logCountBadge" class="text-xs px-2.5 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold">
+                        0 筆紀錄
+                    </span>
+                </div>
+
+                <!-- Scrollable Log List -->
+                <div id="todayLogList" class="flex-grow overflow-y-auto space-y-2.5 pr-1 no-scrollbar">
+                    <!-- Dynamic Log Items Rendered Here -->
+                </div>
+            </div>
+
+            <!-- Weekly Hydration Trend Chart -->
+            <div class="lg:col-span-6 glass rounded-3xl p-6 shadow-xl shadow-water-500/5 flex flex-col h-[420px]">
+                <div class="flex items-center justify-between mb-2 flex-shrink-0">
+                    <h2 class="text-lg font-bold flex items-center gap-2">
+                        <i data-lucide="bar-chart-3" class="w-5 h-5 text-water-500"></i>
+                        近 7 日喝水趨勢
+                    </h2>
+                    <div class="text-xs text-slate-500 dark:text-slate-400">
+                        目標: <span id="chartTargetVal">2000</span> ml
+                    </div>
+                </div>
+
+                <div class="flex-grow relative w-full h-full pt-2">
+                    <canvas id="weeklyChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Section: Hydration Badges & Achievements -->
+        <div class="glass rounded-3xl p-6 shadow-xl shadow-water-500/5">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-bold flex items-center gap-2">
+                    <i data-lucide="award" class="w-5 h-5 text-amber-500"></i>
+                    喝水成就徽章
+                </h2>
+                <span class="text-xs text-slate-500">達成健康習慣解鎖徽章</span>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4" id="badgesGrid">
+                <!-- JS dynamic badges render -->
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Modal 1: Water Intake Goal & Settings Modal -->
+    <div id="settingsModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm hidden transition-opacity">
+        <div class="glass dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-5 transform transition-all">
+            <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+                <h3 class="text-lg font-bold flex items-center gap-2">
+                    <i data-lucide="sliders" class="w-5 h-5 text-water-500"></i>
+                    目標與偏好設定
+                </h3>
+                <button onclick="closeModal('settingsModal')" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">每日目標飲水量 (ml)</label>
+                    <input type="number" id="settingTargetInput" min="500" max="6000" step="50" class="w-full px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold focus:ring-2 focus:ring-water-500 focus:outline-none">
+                    <p class="text-xs text-slate-500 mt-1">一般成年人建議每日攝取 2000 - 2500 ml 開水。</p>
+                </div>
+
+                <div class="flex items-center justify-between pt-2">
+                    <span class="text-sm font-semibold text-slate-700 dark:text-slate-300">啟用音效提示</span>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="settingSoundToggle" class="sr-only peer" checked>
+                        <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-water-500"></div>
+                    </label>
+                </div>
+
+                <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-between gap-3">
+                    <button onclick="clearAllData()" class="px-3 py-2 rounded-xl text-xs font-bold text-red-500 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 hover:bg-red-100 dark:hover:bg-red-900/60">
+                        清除所有歷史紀錄
+                    </button>
+                    <button onclick="saveSettings()" class="px-5 py-2 rounded-xl text-sm font-bold text-white bg-water-500 hover:bg-water-600 shadow-md">
+                        儲存變更
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 2: Water Recommendation Calculator -->
+    <div id="calcModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm hidden transition-opacity">
+        <div class="glass dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-5">
+            <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+                <h3 class="text-lg font-bold flex items-center gap-2">
+                    <i data-lucide="calculator" class="w-5 h-5 text-water-500"></i>
+                    建議飲水量計算器
+                </h3>
+                <button onclick="closeModal('calcModal')" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">您的體重 (公斤 kg)</label>
+                    <input type="number" id="calcWeight" placeholder="例如: 65" value="60" min="20" max="200" class="w-full px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold focus:ring-2 focus:ring-water-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">每日活動與運動量</label>
+                    <select id="calcActivity" class="w-full px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold focus:ring-2 focus:ring-water-500 focus:outline-none">
+                        <option value="30">輕度活動 (久坐辦公室/少運動)</option>
+                        <option value="35" selected>中度活動 (常走路/每週運動 2-3 天)</option>
+                        <option value="40">高度活動 (體力勞動/每天強度運動)</option>
+                    </select>
+                </div>
+
+                <div id="calcResultBox" class="p-4 rounded-2xl bg-water-50 dark:bg-water-950/50 border border-water-200 dark:border-water-800/50 text-center">
+                    <div class="text-xs text-water-700 dark:text-water-300 font-semibold">建議每日補水量</div>
+                    <div class="text-3xl font-extrabold text-water-600 dark:text-water-400 my-1"><span id="calcResultVal">2100</span> ml</div>
+                    <p class="text-[11px] text-slate-500">計算公式：體重 (kg) × 活動係數 (ml/kg)</p>
+                </div>
+
+                <div class="flex justify-end gap-3 pt-2">
+                    <button onclick="applyCalculatedGoal()" class="w-full py-2.5 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-water-500 to-cyan-500 hover:from-water-600 hover:to-cyan-600 shadow-md">
+                        應用此金額為我的每日目標
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 3: Drink Timer & Hydration Reminder -->
+    <div id="reminderModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm hidden transition-opacity">
+        <div class="glass dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-5">
+            <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+                <h3 class="text-lg font-bold flex items-center gap-2">
+                    <i data-lucide="timer" class="w-5 h-5 text-water-500"></i>
+                    定時喝水提醒
+                </h3>
+                <button onclick="closeModal('reminderModal')" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">提醒間隔時間</label>
+                    <select id="reminderInterval" class="w-full px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold focus:ring-2 focus:ring-water-500 focus:outline-none">
+                        <option value="30">每 30 分鐘</option>
+                        <option value="60" selected>每 1 小時</option>
+                        <option value="90">每 1.5 小時</option>
+                        <option value="120">每 2 小時</option>
+                    </select>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-slate-100 dark:bg-slate-800/60 flex items-center justify-between">
+                    <div>
+                        <div class="text-sm font-bold">倒數定時器狀態</div>
+                        <div id="timerStatusText" class="text-xs text-slate-500">尚未啟動</div>
+                    </div>
+                    <button id="toggleTimerBtn" onclick="toggleReminderTimer()" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-water-500 hover:bg-water-600 transition-all">
+                        開始定時
+                    </button>
+                </div>
+
+                <p class="text-xs text-slate-500">提示：開啟後網頁將在指定時間撥放溫和水滴提示音。</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toastNotification" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 border border-slate-700 dark:border-slate-200">
+            <div id="toastIconContainer" class="p-1.5 rounded-xl bg-water-500 text-white">
+                <i data-lucide="check" class="w-4 h-4"></i>
+            </div>
+            <span id="toastMessage" class="text-sm font-bold">成功新增 250 ml 喝水紀錄</span>
+        </div>
+    </div>
+
+    <script>
+        /* Beverage Types Definition with Hydration Factors */
+        const BEVERAGE_TYPES = [
+            { id: 'water', label: '開水', icon: 'droplet', factor: 1.0, color: 'text-water-500', bg: 'bg-water-50 dark:bg-water-950/60 border-water-300' },
+            { id: 'tea', label: '無糖茶', icon: 'cup-soda', factor: 0.95, color: 'text-emerald-500', bg: 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300' },
+            { id: 'coffee', label: '黑咖啡', icon: 'coffee', factor: 0.85, color: 'text-amber-700', bg: 'bg-amber-50 dark:bg-amber-950/60 border-amber-300' },
+            { id: 'milk', label: '鮮奶', icon: 'milk', factor: 0.90, color: 'text-indigo-500', bg: 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-300' },
+            { id: 'sparkling', label: '氣泡水', icon: 'sparkles', factor: 1.0, color: 'text-cyan-500', bg: 'bg-cyan-50 dark:bg-cyan-950/60 border-cyan-300' },
+            { id: 'juice', label: '果汁/其他', icon: 'citrus', factor: 0.80, color: 'text-orange-500', bg: 'bg-orange-50 dark:bg-orange-950/60 border-orange-300' }
+        ];
+
+        /* Application Data State */
+        let state = {
+            targetVolume: 2000,
+            soundEnabled: true,
+            selectedBeverage: 'water',
+            logs: {}, // Format: { 'YYYY-MM-DD': [ { id, time, volume, actualVolume, type } ] }
+            streak: 0,
+            badges: [
+                { id: 'first_sip', title: '萬事起頭難', desc: '完成第 1 筆喝水紀錄', icon: 'sparkle', unlocked: false },
+                { id: 'daily_goal', title: '健康達人', desc: '首次達成每日飲水目標', icon: 'trophy', unlocked: false },
+                { id: 'streak_3', title: '持之以恆', desc: '連續 3 天達成飲水目標', icon: 'flame', unlocked: false },
+                { id: 'early_bird', title: '晨光補水', desc: '早晨 8:00 前完成一次補水', icon: 'sun', unlocked: false }
+            ]
+        };
+
+        let weeklyChartInstance = null;
+        let timerIntervalId = null;
+        let timerSecondsRemaining = 0;
+
+        function playWaterSound() {
+            if (!state.soundEnabled) return;
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                const ctx = new AudioContext();
+                
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1200, ctx.currentTime + 0.15);
+
+                gain.gain.setValueAtTime(0.3, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.15);
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                osc.start();
+                osc.stop(ctx.currentTime + 0.15);
+            } catch (e) {
+                console.log('Audio playback standard fallback');
+            }
+        }
+
+        function playSuccessSound() {
+            if (!state.soundEnabled) return;
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                const ctx = new AudioContext();
+                const now = ctx.currentTime;
+
+                [523.25, 659.25, 783.99, 1046.50].forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.1);
+                    gain.gain.setValueAtTime(0.2, now + idx * 0.1);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.1 + 0.2);
+
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + idx * 0.1);
+                    osc.stop(now + idx * 0.1 + 0.2);
+                });
+            } catch (e) {}
+        }
+
+        window.onload = function() {
+            loadState();
+            initBeverageSelector();
+            updateUI();
+            initChart();
+            checkBadges();
+            lucide.createIcons();
+            
+            // Set today's date label
+            const todayStr = getTodayKey();
+            const dateObj = new Date();
+            const options = { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' };
+            document.getElementById('currentDateStr').innerText = dateObj.toLocaleDateString('zh-TW', options);
+
+            // Setup Form listeners
+            document.getElementById('customWaterForm').addEventListener('submit', function(e) {
+                e.preventDefault();
+                const input = document.getElementById('customInput');
+                const val = parseInt(input.value);
+                if (val && val > 0) {
+                    addWater(val);
+                    input.value = '';
+                }
+            });
+
+            // Theme setup listener
+            document.getElementById('themeToggleBtn').addEventListener('click', toggleDarkMode);
+            
+            // Modal event listeners
+            document.getElementById('settingsModalBtn').addEventListener('click', () => openModal('settingsModal'));
+            document.getElementById('calcModalBtn').addEventListener('click', () => openModal('calcModal'));
+            document.getElementById('reminderBtn').addEventListener('click', () => openModal('reminderModal'));
+
+            // Calc auto calculator listener
+            document.getElementById('calcWeight').addEventListener('input', updateCalcResult);
+            document.getElementById('calcActivity').addEventListener('change', updateCalcResult);
+            updateCalcResult();
+        };
+
+        function getTodayKey() {
+            const d = new Date();
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function loadState() {
+            const saved = localStorage.getItem('water_tracker_data_v1');
+            if (saved) {
+                try {
+                    const parsed = JSON.parse(saved);
+                    state = { ...state, ...parsed };
+                } catch (e) {
+                    console.error('Failed to parse state:', e);
+                }
+            } else {
+                // Initialize default sample data for past 3 days for demo chart visualization
+                const today = getTodayKey();
+                const d1 = new Date(); d1.setDate(d1.getDate() - 1);
+                const k1 = formatDateKey(d1);
+                const d2 = new Date(); d2.setDate(d2.getDate() - 2);
+                const k2 = formatDateKey(d2);
+
+                state.logs[k1] = [
+                    { id: '1', time: '09:00', volume: 500, actualVolume: 500, type: 'water' },
+                    { id: '2', time: '13:30', volume: 700, actualVolume: 700, type: 'water' },
+                    { id: '3', time: '16:00', volume: 350, actualVolume: 315, type: 'tea' },
+                    { id: '4', time: '20:00', volume: 500, actualVolume: 500, type: 'water' }
+                ];
+
+                state.logs[k2] = [
+                    { id: '5', time: '08:30', volume: 500, actualVolume: 500, type: 'water' },
+                    { id: '6', time: '12:00', volume: 500, actualVolume: 500, type: 'water' },
+                    { id: '7', time: '17:30', volume: 500, actualVolume: 500, type: 'water' }
+                ];
+
+                calculateStreak();
+                saveState();
+            }
+        }
+
+        function saveState() {
+            localStorage.setItem('water_tracker_data_v1', JSON.stringify(state));
+        }
+
+        function formatDateKey(dateObj) {
+            const year = dateObj.getFullYear();
+            const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const day = String(dateObj.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function initBeverageSelector() {
+            const container = document.getElementById('beverageTypeContainer');
+            container.innerHTML = '';
+
+            BEVERAGE_TYPES.forEach(bev => {
+                const isSelected = state.selectedBeverage === bev.id;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => selectBeverage(bev.id);
+                btn.className = `p-2.5 rounded-2xl border transition-all flex flex-col items-center justify-center text-center ${
+                    isSelected 
+                        ? 'border-water-500 bg-water-500 text-white shadow-md shadow-water-500/20 scale-105 font-bold' 
+                        : 'border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                }`;
+
+                btn.innerHTML = `
+                    <i data-lucide="${bev.icon}" class="w-5 h-5 mb-1 ${isSelected ? 'text-white' : bev.color}"></i>
+                    <span class="text-xs font-semibold">${bev.label}</span>
+                    <span class="text-[9px] opacity-75">${Math.round(bev.factor * 100)}%</span>
+                `;
+
+                container.appendChild(btn);
+            });
+            lucide.createIcons();
+        }
+
+        function selectBeverage(id) {
+            state.selectedBeverage = id;
+            initBeverageSelector();
+        }
+
+        function addWater(volume) {
+            const today = getTodayKey();
+            if (!state.logs[today]) {
+                state.logs[today] = [];
+            }
+
+            const bev = BEVERAGE_TYPES.find(b => b.id === state.selectedBeverage) || BEVERAGE_TYPES[0];
+            const actualVolume = Math.round(volume * bev.factor);
+            
+            const now = new Date();
+            const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+            const entry = {
+                id: Date.now().toString(),
+                time: timeStr,
+                volume: volume,
+                actualVolume: actualVolume,
+                type: bev.id
+            };
+
+            const previousTotal = getTodayTotal();
+            state.logs[today].push(entry);
+
+            // Play sound effect
+            playWaterSound();
+
+            // Check if goal reached with this drink
+            const newTotal = getTodayTotal();
+            if (previousTotal < state.targetVolume && newTotal >= state.targetVolume) {
+                triggerGoalCelebration();
+            }
+
+            calculateStreak();
+            saveState();
+            updateUI();
+            checkBadges();
+
+            showToast(`已新增 ${bev.label} ${volume}ml (補水 ${actualVolume}ml)`);
+        }
+
+        function deleteLog(id) {
+            const today = getTodayKey();
+            if (!state.logs[today]) return;
+
+            state.logs[today] = state.logs[today].filter(item => item.id !== id);
+            calculateStreak();
+            saveState();
+            updateUI();
+            showToast('已刪除喝水紀錄');
+        }
+
+        function getTodayTotal() {
+            const today = getTodayKey();
+            if (!state.logs[today]) return 0;
+            return state.logs[today].reduce((sum, item) => sum + item.actualVolume, 0);
+        }
+
+        function calculateStreak() {
+            let count = 0;
+            let checkDate = new Date();
+
+            // Check today first
+            const todayKey = formatDateKey(checkDate);
+            const todayTotal = state.logs[todayKey] ? state.logs[todayKey].reduce((s, i) => s + i.actualVolume, 0) : 0;
+
+            if (todayTotal >= state.targetVolume) {
+                count++;
+            }
+
+            // Check consecutive prior days
+            while (true) {
+                checkDate.setDate(checkDate.getDate() - 1);
+                const key = formatDateKey(checkDate);
+                const total = state.logs[key] ? state.logs[key].reduce((s, i) => s + i.actualVolume, 0) : 0;
+
+                if (total >= state.targetVolume) {
+                    count++;
+                } else {
+                    break;
+                }
+            }
+
+            state.streak = count;
+        }
+
+        function checkBadges() {
+            const today = getTodayKey();
+            const todayLogs = state.logs[today] || [];
+            const todayTotal = getTodayTotal();
+
+            // Badge 1: First Sip
+            if (Object.keys(state.logs).some(k => state.logs[k].length > 0)) {
+                unlockBadge('first_sip');
+            }
+
+            // Badge 2: Daily Goal
+            if (todayTotal >= state.targetVolume) {
+                unlockBadge('daily_goal');
+            }
+
+            // Badge 3: Streak 3 Days
+            if (state.streak >= 3) {
+                unlockBadge('streak_3');
+            }
+
+            // Badge 4: Early Bird (drink before 08:00)
+            todayLogs.forEach(log => {
+                const hour = parseInt(log.time.split(':')[0]);
+                if (hour < 8) {
+                    unlockBadge('early_bird');
+                }
+            });
+
+            renderBadges();
+        }
+
+        function unlockBadge(badgeId) {
+            const badge = state.badges.find(b => b.id === badgeId);
+            if (badge && !badge.unlocked) {
+                badge.unlocked = true;
+                saveState();
+            }
+        }
+
+        function renderBadges() {
+            const grid = document.getElementById('badgesGrid');
+            grid.innerHTML = '';
+
+            state.badges.forEach(b => {
+                const card = document.createElement('div');
+                card.className = `p-3.5 rounded-2xl border transition-all flex items-center gap-3 ${
+                    b.unlocked 
+                        ? 'bg-amber-500/10 border-amber-500/30 text-amber-900 dark:text-amber-200' 
+                        : 'bg-slate-100 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 opacity-50 grayscale'
+                }`;
+
+                card.innerHTML = `
+                    <div class="p-2.5 rounded-xl ${b.unlocked ? 'bg-amber-500 text-white shadow-md' : 'bg-slate-300 dark:bg-slate-700 text-slate-500'}">
+                        <i data-lucide="${b.icon}" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <div class="text-xs font-bold">${b.title}</div>
+                        <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">${b.desc}</div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        function updateUI() {
+            const todayTotal = getTodayTotal();
+            const target = state.targetVolume;
+            const percentage = Math.min(Math.round((todayTotal / target) * 100), 100);
+            const remaining = Math.max(target - todayTotal, 0);
+
+            // Water Glass Height & Percentage text
+            document.getElementById('waterFill').style.height = `${percentage}%`;
+            document.getElementById('percentText').innerText = `${percentage}%`;
+            document.getElementById('currentVolumeText').innerText = todayTotal;
+            document.getElementById('targetVolumeText').innerText = target;
+            document.getElementById('chartTargetVal').innerText = target;
+
+            const remainingElem = document.getElementById('remainingVolumeText');
+            if (todayTotal >= target) {
+                remainingElem.innerText = '🎉 太棒了！今天已達標！';
+                remainingElem.className = 'text-xs font-bold text-emerald-600 dark:text-emerald-400 mt-1';
+                document.getElementById('targetStatusTag').innerText = '已達標';
+                document.getElementById('targetStatusTag').className = 'text-xs px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300 font-bold';
+            } else {
+                remainingElem.innerText = `還需補充 ${remaining} ml 水分`;
+                remainingElem.className = 'text-xs text-slate-500 dark:text-slate-400 mt-1';
+                document.getElementById('targetStatusTag').innerText = '努力中';
+                document.getElementById('targetStatusTag').className = 'text-xs px-2.5 py-1 rounded-full bg-water-100 text-water-700 dark:bg-water-900/60 dark:text-water-300 font-bold';
+            }
+
+            // Streak count
+            document.getElementById('streakCount').innerText = state.streak;
+
+            // Render Timeline Logs
+            renderTodayLogs();
+
+            // Refresh Chart Data
+            updateChart();
+        }
+
+        function renderTodayLogs() {
+            const today = getTodayKey();
+            const logs = state.logs[today] || [];
+            const container = document.getElementById('todayLogList');
+            document.getElementById('logCountBadge').innerText = `${logs.length} 筆紀錄`;
+
+            if (logs.length === 0) {
+                container.innerHTML = `
+                    <div class="h-full flex flex-col items-center justify-center text-center p-6 text-slate-400">
+                        <i data-lucide="cup-soda" class="w-10 h-10 mb-2 stroke-1 opacity-50"></i>
+                        <p class="text-sm">今天還沒有喝水紀錄喔！</p>
+                        <p class="text-xs mt-1">點擊上方快速按鈕開始第一杯水吧～</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            // Render reversed logs (newest on top)
+            container.innerHTML = '';
+            [...logs].reverse().forEach(log => {
+                const bev = BEVERAGE_TYPES.find(b => b.id === log.type) || BEVERAGE_TYPES[0];
+                const item = document.createElement('div');
+                item.className = 'flex items-center justify-between p-3 rounded-2xl bg-slate-100/80 dark:bg-slate-800/50 border border-slate-200/50 dark:border-slate-800 hover:border-water-300 transition-all';
+
+                item.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="p-2 rounded-xl ${bev.bg} ${bev.color}">
+                            <i data-lucide="${bev.icon}" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-sm text-slate-800 dark:text-slate-100">${log.volume} ml</span>
+                                <span class="text-xs font-semibold text-slate-500">(${bev.label})</span>
+                            </div>
+                            <span class="text-[10px] text-slate-400 font-medium">${log.time} · 實際補水 ${log.actualVolume} ml</span>
+                        </div>
+                    </div>
+                    <button onclick="deleteLog('${log.id}')" title="刪除紀錄" class="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50 transition-all">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                `;
+
+                container.appendChild(item);
+            });
+            lucide.createIcons();
+        }
+
+        function initChart() {
+            const ctx = document.getElementById('weeklyChart').getContext('2d');
+            const isDark = document.documentElement.classList.contains('dark');
+
+            const last7DaysData = getLast7DaysData();
+
+            weeklyChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: last7DaysData.labels,
+                    datasets: [
+                        {
+                            label: '當日補水量 (ml)',
+                            data: last7DaysData.values,
+                            backgroundColor: '#38bdf8',
+                            hoverBackgroundColor: '#0284c7',
+                            borderRadius: 8,
+                            borderSkipped: false,
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return `補水量: ${context.raw} ml`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: {
+                                color: isDark ? '#94a3b8' : '#64748b',
+                                font: { family: 'Noto Sans TC', size: 11 }
+                            }
+                        },
+                        y: {
+                            grid: { color: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)' },
+                            ticks: {
+                                color: isDark ? '#94a3b8' : '#64748b',
+                                font: { family: 'Noto Sans TC', size: 10 }
+                            },
+                            beginAtZero: true,
+                            suggestedMax: state.targetVolume + 500
+                        }
+                    }
+                }
+            });
+        }
+
+        function getLast7DaysData() {
+            const labels = [];
+            const values = [];
+
+            for (let i = 6; i >= 0; i--) {
+                const d = new Date();
+                d.setDate(d.getDate() - i);
+                const key = formatDateKey(d);
+                
+                const dayName = i === 0 ? '今天' : `${d.getMonth() + 1}/${d.getDate()}`;
+                labels.push(dayName);
+
+                const dayLogs = state.logs[key] || [];
+                const total = dayLogs.reduce((sum, item) => sum + item.actualVolume, 0);
+                values.push(total);
+            }
+
+            return { labels, values };
+        }
+
+        function updateChart() {
+            if (!weeklyChartInstance) return;
+            const data = getLast7DaysData();
+            weeklyChartInstance.data.labels = data.labels;
+            weeklyChartInstance.data.datasets[0].data = data.values;
+            weeklyChartInstance.options.scales.y.suggestedMax = state.targetVolume + 500;
+            weeklyChartInstance.update();
+        }
+
+        function openModal(id) {
+            if (id === 'settingsModal') {
+                document.getElementById('settingTargetInput').value = state.targetVolume;
+                document.getElementById('settingSoundToggle').checked = state.soundEnabled;
+            }
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        function saveSettings() {
+            const targetVal = parseInt(document.getElementById('settingTargetInput').value);
+            const soundVal = document.getElementById('settingSoundToggle').checked;
+
+            if (targetVal && targetVal >= 500) {
+                state.targetVolume = targetVal;
+                state.soundEnabled = soundVal;
+                saveState();
+                updateUI();
+                closeModal('settingsModal');
+                showToast('設定已成功儲存');
+            }
+        }
+
+        function clearAllData() {
+            if (confirm('確定要清除所有喝水紀錄嗎？此動作無法復原。')) {
+                state.logs = {};
+                state.streak = 0;
+                saveState();
+                updateUI();
+                closeModal('settingsModal');
+                showToast('已清除所有資料');
+            }
+        }
+
+        function updateCalcResult() {
+            const weight = parseFloat(document.getElementById('calcWeight').value) || 60;
+            const factor = parseFloat(document.getElementById('calcActivity').value) || 35;
+            const result = Math.round(weight * factor);
+            document.getElementById('calcResultVal').innerText = result;
+        }
+
+        function applyCalculatedGoal() {
+            const result = parseInt(document.getElementById('calcResultVal').innerText);
+            state.targetVolume = result;
+            saveState();
+            updateUI();
+            closeModal('calcModal');
+            showToast(`已更新每日飲水目標為 ${result} ml`);
+        }
+
+        function toggleReminderTimer() {
+            const btn = document.getElementById('toggleTimerBtn');
+            const status = document.getElementById('timerStatusText');
+
+            if (timerIntervalId) {
+                clearInterval(timerIntervalId);
+                timerIntervalId = null;
+                btn.innerText = '開始定時';
+                btn.className = 'px-4 py-2 rounded-xl text-xs font-bold text-white bg-water-500 hover:bg-water-600 transition-all';
+                status.innerText = '尚未啟動';
+                showToast('已停止飲水提醒');
+            } else {
+                const minutes = parseInt(document.getElementById('reminderInterval').value) || 60;
+                timerSecondsRemaining = minutes * 60;
+
+                btn.innerText = '停止定時';
+                btn.className = 'px-4 py-2 rounded-xl text-xs font-bold text-white bg-red-500 hover:bg-red-600 transition-all';
+                
+                updateTimerStatusText();
+
+                timerIntervalId = setInterval(() => {
+                    timerSecondsRemaining--;
+                    if (timerSecondsRemaining <= 0) {
+                        playSuccessSound();
+                        showToast('🔔 時間到囉！該喝口水補充水分了！');
+                        timerSecondsRemaining = minutes * 60;
+                    }
+                    updateTimerStatusText();
+                }, 1000);
+
+                showToast(`已啟用每 ${minutes} 分鐘飲水提醒`);
+            }
+        }
+
+        function updateTimerStatusText() {
+            const mins = Math.floor(timerSecondsRemaining / 60);
+            const secs = timerSecondsRemaining % 60;
+            document.getElementById('timerStatusText').innerText = `倒數中：${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        function triggerGoalCelebration() {
+            playSuccessSound();
+            confetti({
+                particleCount: 100,
+                spread: 70,
+                origin: { y: 0.6 }
+            });
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toastNotification');
+            document.getElementById('toastMessage').innerText = msg;
+            
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        function toggleDarkMode() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            document.getElementById('themeMoonIcon').classList.toggle('hidden', isDark);
+            document.getElementById('themeSunIcon').classList.toggle('hidden', !isDark);
+
+            if (weeklyChartInstance) {
+                weeklyChartInstance.options.scales.x.ticks.color = isDark ? '#94a3b8' : '#64748b';
+                weeklyChartInstance.options.scales.y.ticks.color = isDark ? '#94a3b8' : '#64748b';
+                weeklyChartInstance.options.scales.y.grid.color = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)';
+                weeklyChartInstance.update();
+            }
+        }
+    </script>
+</body>
+</html>
